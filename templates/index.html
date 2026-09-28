@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FoodTrust - Engineering Test Suite</title>
+    <style>
+        :root {
+            --bg-body: #f6f8fa;
+            --bg-panel: #ffffff;
+            --border: #d0d7de;
+            --text-main: #24292f;
+            --text-muted: #57606a;
+            --primary: #0969da;
+            --success: #1a7f37;
+            --danger: #cf222e;
+            --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--font-ui);
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            padding: 16px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .container { max-width: 600px; margin: 0 auto; }
+
+        /* Header */
+        .header { margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+        .header h1 { font-size: 20px; font-weight: 600; }
+        .header p { color: var(--text-muted); font-size: 12px; }
+
+        /* Panel Container */
+        .panel {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            margin-bottom: 16px;
+            overflow: hidden;
+        }
+        .panel-header {
+            background-color: #f6f8fa;
+            border-bottom: 1px solid var(--border);
+            padding: 8px 16px;
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .panel-body { padding: 16px; }
+
+        /* Buttons */
+        .btn {
+            display: inline-block;
+            width: 100%;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            line-height: 20px;
+            text-align: center;
+            cursor: pointer;
+            border-radius: 6px;
+            background-color: #2da44e;
+            color: #fff;
+            border: 1px solid rgba(27, 31, 36, 0.15);
+        }
+        .btn-secondary { background-color: #f6f8fa; color: #24292f; border: 1px solid var(--border); margin-top: 12px; }
+        input[type="file"] { display: none; }
+
+        /* Image Preview */
+        .preview-wrapper { display: none; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: #000; }
+        .preview-wrapper img { width: 100%; max-height: 250px; object-fit: contain; display: block; }
+
+        /* Tables for Data */
+        table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+        th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+        th { color: var(--text-muted); font-weight: 600; background: #f6f8fa; width: 40%; }
+        td { font-family: var(--font-mono); font-size: 12px; }
+        tr:last-child th, tr:last-child td { border-bottom: none; }
+
+        /* Status colors */
+        .text-success { color: var(--success); font-weight: 600; }
+        .text-danger { color: var(--danger); font-weight: 600; }
+        
+        .loading { display: none; text-align: center; padding: 20px; font-weight: 600; color: var(--primary); }
+        .results-container { display: none; }
+
+        /* Probabilities Bar */
+        .prob-bar-bg { width: 100%; background: #eaecef; height: 12px; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+        .prob-bar-fg { height: 100%; background: var(--primary); }
+        .prob-row { margin-bottom: 12px; font-size: 12px; }
+        .prob-row:last-child { margin-bottom: 0; }
+        .prob-label { display: flex; justify-content: space-between; font-family: var(--font-mono); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>Model Testing Suite</h1>
+        <p>Endpoint: /predict | Model: MobileNetV2 (FoodTrust-model.pth)</p>
+    </div>
+
+    <!-- Input Panel -->
+    <div class="panel">
+        <div class="panel-header">
+            <span>Test Input</span>
+            <span style="color:var(--text-muted); font-weight: normal;">Live Stream / Gallery</span>
+        </div>
+        <div class="panel-body">
+            
+            <!-- Live Video Feed -->
+            <div class="preview-wrapper" id="video-wrapper" style="display: none;">
+                <video id="live-video" autoplay playsinline style="width: 100%; max-height: 250px; object-fit: cover; background: #000;"></video>
+            </div>
+            
+            <!-- Static Image Preview -->
+            <div class="preview-wrapper" id="preview-wrapper">
+                <img id="preview" src="" alt="Test Image">
+            </div>
+
+            <div id="controls-container">
+                <button class="btn" id="start-cam-btn" style="margin-bottom: 8px;">
+                    📷 Start Live Camera
+                </button>
+                <label class="btn btn-secondary" id="gallery-btn" style="margin-top: 0; display: block; border-color: var(--border); background: #f6f8fa;">
+                    📁 Upload from Gallery
+                    <input type="file" accept="image/*" id="cameraInput">
+                </label>
+            </div>
+
+            <!-- Capture Button (hidden until camera starts) -->
+            <button class="btn" id="capture-btn" style="display: none; background-color: #cf222e;">
+                🔴 Capture Frame & Test
+            </button>
+            
+            <div id="loading" class="loading">Executing Inference...</div>
+            <canvas id="canvas" style="display: none;"></canvas>
+        </div>
+    </div>
+
+    <!-- Results Panel -->
+    <div class="results-container" id="results-container">
+        <div class="panel">
+            <div class="panel-header">Inference Telemetry</div>
+            <div class="panel-body" style="padding: 0;">
+                <table>
+                    <tbody>
+                        <tr><th>Primary Classification</th><td id="res-class">--</td></tr>
+                        <tr><th>Confidence Score</th><td id="res-conf">--</td></tr>
+                        <tr><th>Inference Latency</th><td id="res-time">--</td></tr>
+                        <tr><th>System Decision</th><td id="res-action">--</td></tr>
+                        <tr><th>Blockchain Hash</th><td id="res-hash" style="word-break: break-all;">--</td></tr>
+                        <tr><th>Image Resolution</th><td id="res-dim">--</td></tr>
+                        <tr><th>Timestamp</th><td id="res-timestamp">--</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="panel-header">All Class Probabilities</div>
+            <div class="panel-body" id="prob-container">
+                <!-- Dynamically injected -->
+            </div>
+        </div>
+        
+        <button class="btn btn-secondary" onclick="resetUI()">Run New Test</button>
+    </div>
+
+</div>
+
+<script>
+    const cameraInput = document.getElementById('cameraInput');
+    const startCamBtn = document.getElementById('start-cam-btn');
+    const captureBtn = document.getElementById('capture-btn');
+    const controlsContainer = document.getElementById('controls-container');
+    const videoWrapper = document.getElementById('video-wrapper');
+    const liveVideo = document.getElementById('live-video');
+    const previewWrapper = document.getElementById('preview-wrapper');
+    const previewImage = document.getElementById('preview');
+    const loading = document.getElementById('loading');
+    const resultsContainer = document.getElementById('results-container');
+    const probContainer = document.getElementById('prob-container');
+    const canvas = document.getElementById('canvas');
+
+    let currentObjectUrl = null;
+    let localStream = null;
+
+    function resetUI() {
+        resultsContainer.style.display = 'none';
+        previewWrapper.style.display = 'none';
+        videoWrapper.style.display = 'none';
+        captureBtn.style.display = 'none';
+        controlsContainer.style.display = 'block';
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        stopCamera();
+    }
+
+    function stopCamera() {
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+            localStream = null;
+        }
+    }
+
+    // --- 1. LIVE IN-BROWSER CAMERA ---
+    startCamBtn.addEventListener('click', async () => {
+        try {
+            // Request the rear camera
+            localStream = await navigator.mediaDevices.getUserMedia({ 
+                video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } 
+            });
+            liveVideo.srcObject = localStream;
+            
+            controlsContainer.style.display = 'none';
+            videoWrapper.style.display = 'block';
+            captureBtn.style.display = 'block';
+            resultsContainer.style.display = 'none';
+            previewWrapper.style.display = 'none';
+        } catch (err) {
+            alert("Camera access denied or HTTPS not used. Error: " + err.message);
+        }
+    });
+
+    captureBtn.addEventListener('click', () => {
+        // Draw the current video frame to a canvas
+        canvas.width = liveVideo.videoWidth;
+        canvas.height = liveVideo.videoHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(liveVideo, 0, 0, canvas.width, canvas.height);
+        
+        stopCamera(); // Turn off the camera hardware
+        videoWrapper.style.display = 'none';
+        captureBtn.style.display = 'none';
+        
+        // Convert canvas to a blob/file and upload
+        canvas.toBlob((blob) => {
+            const file = new File([blob], "live_capture.jpg", { type: "image/jpeg" });
+            
+            // Show preview
+            if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+            currentObjectUrl = URL.createObjectURL(file);
+            previewWrapper.innerHTML = '<img id="preview" src="" alt="Test Image">';
+            document.getElementById('preview').src = currentObjectUrl;
+            previewWrapper.style.display = 'block';
+
+            uploadImage(file);
+        }, "image/jpeg", 0.95);
+    });
+
+    // --- 2. UPLOAD FROM GALLERY ---
+    cameraInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        controlsContainer.style.display = 'none';
+        
+        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = URL.createObjectURL(file);
+        previewWrapper.innerHTML = '<img id="preview" src="" alt="Test Image">';
+        document.getElementById('preview').src = currentObjectUrl;
+        
+        previewWrapper.style.display = 'block';
+        uploadImage(file);
+    });
+
+    // --- 3. UPLOAD LOGIC ---
+    function uploadImage(file) {
+        loading.style.display = 'block';
+        
+        const formData = new FormData();
+        formData.append("image", file);
+
+        fetch('/predict', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            loading.style.display = 'none';
+            resultsContainer.style.display = 'block';
+            
+            if(data.error) {
+                document.getElementById('res-class').innerText = "ERROR";
+                document.getElementById('res-class').className = "text-danger";
+                return;
+            }
+
+            // Populate Telemetry
+            const classEl = document.getElementById('res-class');
+            classEl.innerText = data.class;
+            classEl.className = data.is_safe ? "text-success" : "text-danger";
+            
+            document.getElementById('res-conf').innerText = data.confidence.toFixed(2) + "%";
+            document.getElementById('res-time').innerText = data.process_time_ms + " ms";
+            document.getElementById('res-dim').innerText = data.image_width + " x " + data.image_height;
+            document.getElementById('res-timestamp').innerText = new Date().toISOString();
+            
+            const actionEl = document.getElementById('res-action');
+            if(data.is_safe) {
+                actionEl.innerText = "APPROVE_BATCH";
+                actionEl.className = "text-success";
+                document.getElementById('res-hash').innerText = data.blockchain_hash;
+            } else {
+                actionEl.innerText = "REJECT_QUARANTINE";
+                actionEl.className = "text-danger";
+                document.getElementById('res-hash').innerText = "BLOCKED";
+            }
+
+            // Populate Probabilities
+            probContainer.innerHTML = '';
+            for (const [className, prob] of Object.entries(data.all_probabilities)) {
+                probContainer.innerHTML += `
+                    <div class="prob-row">
+                        <div class="prob-label">
+                            <span>${className}</span>
+                            <span>${prob.toFixed(2)}%</span>
+                        </div>
+                        <div class="prob-bar-bg">
+                            <div class="prob-bar-fg" style="width: ${prob}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }
+        })
+        .catch(err => {
+            loading.style.display = 'none';
+            controlsContainer.style.display = 'block';
+            alert("Network Error");
+        });
+    }
+</script>
+
+</body>
+</html>

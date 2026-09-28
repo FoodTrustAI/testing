@@ -1,0 +1,11 @@
+# Ignore PyTorch model weights because they are too heavy for GitHub (over 100MB limit usually)
+model/*.pth
+
+# Python specific ignores
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+env/
+.env

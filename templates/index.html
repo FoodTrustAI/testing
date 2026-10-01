@@ -110,11 +110,31 @@
     <!-- Input Panel -->
     <div class="panel">
         <div class="panel-header">
-            <span>Test Input</span>
+            <span>Test Configuration & Input</span>
             <span style="color:var(--text-muted); font-weight: normal;">Live Stream / Gallery</span>
         </div>
         <div class="panel-body">
             
+            <!-- Food Type Selection -->
+            <div style="margin-bottom: 15px;">
+                <label style="color: white; font-weight: 500; font-size: 14px; margin-bottom: 5px; display: block;">Select Food Type:</label>
+                <select id="food-type-select" style="width: 100%; padding: 10px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 6px; font-size: 14px;">
+                    <option value="Chilli">🌶️ Red Chilli Powder</option>
+                    <option value="Turmeric">🫚 Turmeric Powder</option>
+                </select>
+            </div>
+
+            <!-- Optional IoT Sensor Data -->
+            <div style="margin-bottom: 20px; padding: 10px; border: 1px solid #d0d7de; border-radius: 6px; background: #ffffff;">
+                <label style="color: #000000; font-weight: 500; font-size: 12px; margin-bottom: 10px; display: block; text-transform: uppercase;">Optional IoT Sensor Data (Fusion)</label>
+                <div style="display: flex; gap: 10px;">
+                    <input type="number" id="sensor-temp" placeholder="Temp (°C)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" id="sensor-hum" placeholder="Hum (%)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" id="sensor-gas" placeholder="Gas (ADC)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" id="sensor-light" placeholder="Light (lux)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                </div>
+            </div>
+
             <!-- Live Video Feed -->
             <div class="preview-wrapper" id="video-wrapper" style="display: none;">
                 <video id="live-video" autoplay playsinline style="width: 100%; max-height: 250px; object-fit: cover; background: #000;"></video>
@@ -277,6 +297,18 @@
         
         const formData = new FormData();
         formData.append("image", file);
+        formData.append("food_type", document.getElementById('food-type-select').value);
+        
+        // Append sensor data if provided
+        const temp = document.getElementById('sensor-temp').value;
+        const hum = document.getElementById('sensor-hum').value;
+        const gas = document.getElementById('sensor-gas').value;
+        const light = document.getElementById('sensor-light').value;
+        
+        if (temp) formData.append("temp", temp);
+        if (hum) formData.append("hum", hum);
+        if (gas) formData.append("gas", gas);
+        if (light) formData.append("light", light);
 
         fetch('/predict', {
             method: 'POST',

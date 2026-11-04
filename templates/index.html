@@ -117,21 +117,40 @@
             
             <!-- Food Type Selection -->
             <div style="margin-bottom: 15px;">
-                <label style="color: white; font-weight: 500; font-size: 14px; margin-bottom: 5px; display: block;">Select Food Type:</label>
+                <label style="color: var(--text-main); font-weight: 600; font-size: 13px; margin-bottom: 5px; display: block;">Select Food Type:</label>
                 <select id="food-type-select" style="width: 100%; padding: 10px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 6px; font-size: 14px;">
                     <option value="Chilli">🌶️ Red Chilli Powder</option>
                     <option value="Turmeric">🫚 Turmeric Powder</option>
                 </select>
             </div>
 
-            <!-- Optional IoT Sensor Data -->
-            <div style="margin-bottom: 20px; padding: 10px; border: 1px solid #d0d7de; border-radius: 6px; background: #ffffff;">
-                <label style="color: #000000; font-weight: 500; font-size: 12px; margin-bottom: 10px; display: block; text-transform: uppercase;">Optional IoT Sensor Data (Fusion)</label>
-                <div style="display: flex; gap: 10px;">
-                    <input type="number" id="sensor-temp" placeholder="Temp (°C)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
-                    <input type="number" id="sensor-hum" placeholder="Hum (%)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
-                    <input type="number" id="sensor-gas" placeholder="Gas (ADC)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
-                    <input type="number" id="sensor-light" placeholder="Light (lux)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+            <!-- IoT Sensor Data & ESP32 Acquisition -->
+            <div style="margin-bottom: 20px; padding: 12px; border: 1px solid #d0d7de; border-radius: 6px; background: #ffffff;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <label style="color: var(--text-main); font-weight: 600; font-size: 12px; text-transform: uppercase;">IoT Sensor Telemetry (ESP32)</label>
+                    <span id="esp32-status-badge" style="font-size: 11px; padding: 2px 8px; border-radius: 12px; background: #f1f8ff; color: #0969da; font-weight: 500;">
+                        Auto-Detecting...
+                    </span>
+                </div>
+                
+                <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+                    <input type="number" step="0.1" id="sensor-temp" placeholder="Temp (°C)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" step="0.1" id="sensor-hum" placeholder="Hum (%)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" step="1" id="sensor-gas" placeholder="Gas (ADC)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" step="0.1" id="sensor-light" placeholder="Light (lux)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                </div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <button type="button" id="btn-read-esp32" style="flex: 1; padding: 6px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #0969da; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
+                        ⚡ Read ESP32 Sensor
+                    </button>
+                    <label style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none;">
+                        <input type="checkbox" id="chk-auto-sync-esp32" style="cursor: pointer;">
+                        Live Stream (2s)
+                    </label>
+                </div>
+                <div id="esp32-source-info" style="margin-top: 6px; font-size: 11px; color: #57606a; font-family: var(--font-mono);">
+                    Ready. Connect ESP32 via USB or click Read ESP32 to poll.
                 </div>
             </div>
 
@@ -368,6 +387,56 @@
             alert("Network Error");
         });
     }
+
+    // --- 4. ESP32 TELEMETRY & AUTO-SYNC ---
+    const btnReadEsp32 = document.getElementById('btn-read-esp32');
+    const chkAutoSync = document.getElementById('chk-auto-sync-esp32');
+    const esp32Badge = document.getElementById('esp32-status-badge');
+    const esp32SourceInfo = document.getElementById('esp32-source-info');
+    let autoSyncTimer = null;
+
+    async function fetchESP32Telemetry() {
+        try {
+            const res = await fetch('/sensor/live');
+            const data = await res.json();
+            
+            document.getElementById('sensor-temp').value = data.temp;
+            document.getElementById('sensor-hum').value = data.hum;
+            document.getElementById('sensor-gas').value = data.gas;
+            document.getElementById('sensor-light').value = data.light;
+
+            if (data.is_hardware_connected) {
+                esp32Badge.innerText = '● Connected: ' + data.source;
+                esp32Badge.style.background = '#dafbe1';
+                esp32Badge.style.color = '#1a7f37';
+            } else {
+                esp32Badge.innerText = '● ' + data.source;
+                esp32Badge.style.background = '#fff8c5';
+                esp32Badge.style.color = '#9a6700';
+            }
+            esp32SourceInfo.innerText = 'Last sync: ' + data.timestamp + ' | Source: ' + data.source;
+        } catch (err) {
+            esp32SourceInfo.innerText = 'Failed to poll ESP32: ' + err.message;
+        }
+    }
+
+    btnReadEsp32.addEventListener('click', () => {
+        fetchESP32Telemetry();
+    });
+
+    chkAutoSync.addEventListener('change', (e) => {
+        if (e.target.checked) {
+            fetchESP32Telemetry();
+            autoSyncTimer = setInterval(fetchESP32Telemetry, 2000);
+        } else {
+            if (autoSyncTimer) clearInterval(autoSyncTimer);
+            autoSyncTimer = null;
+        }
+    });
+
+    // Initial passive poll
+    fetchESP32Telemetry();
+
 </script>
 
 </body>

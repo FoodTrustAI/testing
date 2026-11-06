@@ -29,7 +29,7 @@
             line-height: 1.5;
         }
 
-        .container { max-width: 600px; margin: 0 auto; }
+        .container { max-width: 620px; margin: 0 auto; }
 
         /* Header */
         .header { margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
@@ -52,6 +52,7 @@
             font-size: 13px;
             display: flex;
             justify-content: space-between;
+            align-items: center;
         }
         .panel-body { padding: 16px; }
 
@@ -69,13 +70,21 @@
             background-color: #2da44e;
             color: #fff;
             border: 1px solid rgba(27, 31, 36, 0.15);
+            text-decoration: none;
+            user-select: none;
         }
-        .btn-secondary { background-color: #f6f8fa; color: #24292f; border: 1px solid var(--border); margin-top: 12px; }
+        .btn:hover { opacity: 0.95; }
+        .btn-secondary { background-color: #f6f8fa; color: #24292f; border: 1px solid var(--border); }
+        .btn-outline { background-color: transparent; border: 1px solid var(--border); color: var(--text-main); }
+        .btn-danger { background-color: #cf222e; color: #ffffff; border: 1px solid rgba(27, 31, 36, 0.15); }
+        .btn-small { padding: 4px 10px; font-size: 12px; }
+
         input[type="file"] { display: none; }
 
-        /* Image Preview */
-        .preview-wrapper { display: none; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: #000; }
-        .preview-wrapper img { width: 100%; max-height: 250px; object-fit: contain; display: block; }
+        /* Image & Video Preview */
+        .preview-wrapper { display: none; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: #000; position: relative; }
+        .preview-wrapper img { width: 100%; max-height: 320px; object-fit: contain; display: block; }
+        .preview-wrapper video { width: 100%; max-height: 320px; object-fit: cover; display: block; background: #000; }
 
         /* Tables for Data */
         table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
@@ -97,21 +106,75 @@
         .prob-row { margin-bottom: 12px; font-size: 12px; }
         .prob-row:last-child { margin-bottom: 0; }
         .prob-label { display: flex; justify-content: space-between; font-family: var(--font-mono); }
+
+        /* Modal Styles */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 1000;
+            overflow-y: auto;
+            padding: 20px 10px;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-card {
+            background: #ffffff;
+            border-radius: 8px;
+            max-width: 580px;
+            width: 100%;
+            margin: auto;
+            box-shadow: 0 8px 24px rgba(140, 149, 159, 0.25);
+            border: 1px solid var(--border);
+            overflow: hidden;
+            animation: fadeIn 0.15s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.97); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .modal-header {
+            background-color: #f6f8fa;
+            border-bottom: 1px solid var(--border);
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h3 { font-size: 14px; font-weight: 600; }
+        .modal-close-btn {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            color: var(--text-muted);
+            line-height: 1;
+        }
+        .modal-close-btn:hover { color: var(--text-main); }
+        .modal-body { padding: 16px; font-size: 13px; line-height: 1.6; max-height: 75vh; overflow-y: auto; }
+        .modal-body h4 { font-size: 13px; font-weight: 600; margin: 12px 0 6px 0; color: var(--text-main); }
+        .modal-body p { margin-bottom: 8px; color: var(--text-muted); }
+        .modal-body code { background: #f6f8fa; padding: 2px 5px; border-radius: 4px; font-family: var(--font-mono); font-size: 11px; }
+
+        .guide-table { width: 100%; border: 1px solid var(--border); margin: 8px 0 14px 0; border-collapse: collapse; }
+        .guide-table th, .guide-table td { padding: 6px 8px; border: 1px solid var(--border); font-size: 12px; }
+        .guide-table th { background: #f6f8fa; font-weight: 600; text-align: left; color: var(--text-main); }
     </style>
 </head>
 <body>
 
 <div class="container">
     <div class="header">
-        <h1>Model Testing Suite</h1>
-        <p>Endpoint: /predict | Model: MobileNetV2 (FoodTrust-model.pth)</p>
+        <h1>FoodTrust: Engineering Test Suite</h1>
+        <p>Endpoint: /predict | Model: MobileNetV2 (FoodTrust-model.pth) | Hardware: ESP32 IoT Node</p>
     </div>
 
     <!-- Input Panel -->
     <div class="panel">
         <div class="panel-header">
             <span>Test Configuration & Input</span>
-            <span style="color:var(--text-muted); font-weight: normal;">Live Stream / Gallery</span>
+            <span style="color:var(--text-muted); font-weight: normal; font-size: 12px;">Webcam / Mobile / Sensor</span>
         </div>
         <div class="panel-body">
             
@@ -124,24 +187,29 @@
                 </select>
             </div>
 
-            <!-- IoT Sensor Data & ESP32 Acquisition -->
+            <!-- IoT Sensor Telemetry & ESP32 Acquisition -->
             <div style="margin-bottom: 20px; padding: 12px; border: 1px solid #d0d7de; border-radius: 6px; background: #ffffff;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <label style="color: var(--text-main); font-weight: 600; font-size: 12px; text-transform: uppercase;">IoT Sensor Telemetry (ESP32)</label>
-                    <span id="esp32-status-badge" style="font-size: 11px; padding: 2px 8px; border-radius: 12px; background: #f1f8ff; color: #0969da; font-weight: 500;">
-                        Auto-Detecting...
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <label style="color: var(--text-main); font-weight: 600; font-size: 12px; text-transform: uppercase;">IoT Sensor Telemetry (ESP32)</label>
+                        <button type="button" id="btn-show-esp-guide" style="background: none; border: 1px solid #0969da; color: #0969da; border-radius: 4px; padding: 1px 7px; font-size: 11px; cursor: pointer; font-weight: 500;">
+                            📖 How to Connect
+                        </button>
+                    </div>
+                    <span id="esp32-status-badge" style="font-size: 11px; padding: 2px 8px; border-radius: 12px; background: #ffebe9; color: #cf222e; font-weight: 600;">
+                        ❌ ESP32 Disconnected
                     </span>
                 </div>
                 
                 <div style="display: flex; gap: 8px; margin-bottom: 10px;">
-                    <input type="number" step="0.1" id="sensor-temp" placeholder="Temp (°C)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
-                    <input type="number" step="0.1" id="sensor-hum" placeholder="Hum (%)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
-                    <input type="number" step="1" id="sensor-gas" placeholder="Gas (ADC)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
-                    <input type="number" step="0.1" id="sensor-light" placeholder="Light (lux)" style="width: 25%; padding: 8px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" step="0.1" id="sensor-temp" placeholder="Temp (°C)" readonly style="width: 25%; padding: 8px; background: #f6f8fa; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" step="0.1" id="sensor-hum" placeholder="Hum (%)" readonly style="width: 25%; padding: 8px; background: #f6f8fa; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" step="1" id="sensor-gas" placeholder="Gas (ADC)" readonly style="width: 25%; padding: 8px; background: #f6f8fa; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
+                    <input type="number" step="0.1" id="sensor-light" placeholder="Light (lux)" readonly style="width: 25%; padding: 8px; background: #f6f8fa; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
                 </div>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                    <button type="button" id="btn-read-esp32" style="flex: 1; padding: 6px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #0969da; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
+                    <button type="button" id="btn-read-esp32" style="flex: 1; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #0969da; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
                         ⚡ Read ESP32 Sensor
                     </button>
                     <label style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none;">
@@ -150,13 +218,16 @@
                     </label>
                 </div>
                 <div id="esp32-source-info" style="margin-top: 6px; font-size: 11px; color: #57606a; font-family: var(--font-mono);">
-                    Ready. Connect ESP32 via USB or click Read ESP32 to poll.
+                    ESP32 not detected. Connect via USB or click "How to Connect" for guide.
                 </div>
             </div>
 
             <!-- Live Video Feed -->
-            <div class="preview-wrapper" id="video-wrapper" style="display: none;">
-                <video id="live-video" autoplay playsinline style="width: 100%; max-height: 250px; object-fit: cover; background: #000;"></video>
+            <div class="preview-wrapper" id="video-wrapper">
+                <video id="live-video" autoplay playsinline muted></video>
+                <div id="camera-overlay-banner" style="position: absolute; top: 8px; left: 8px; background: rgba(0,0,0,0.65); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-family: var(--font-mono);">
+                    Camera Live
+                </div>
             </div>
             
             <!-- Static Image Preview -->
@@ -164,20 +235,41 @@
                 <img id="preview" src="" alt="Test Image">
             </div>
 
+            <!-- Main Input Controls -->
             <div id="controls-container">
                 <button class="btn" id="start-cam-btn" style="margin-bottom: 8px;">
-                    📷 Start Live Camera
+                    📷 Start Live Webcam
                 </button>
-                <label class="btn btn-secondary" id="gallery-btn" style="margin-top: 0; display: block; border-color: var(--border); background: #f6f8fa;">
-                    📁 Upload from Gallery
-                    <input type="file" accept="image/*" id="cameraInput">
-                </label>
+
+                <div style="display: flex; gap: 8px;">
+                    <!-- Direct Camera for Mobile Devices (works 100% on HTTP and HTTPS) -->
+                    <label class="btn btn-secondary" style="flex: 1; margin: 0; display: block; border-color: var(--border);">
+                        📸 Phone Camera
+                        <input type="file" accept="image/*" capture="environment" id="directCameraInput">
+                    </label>
+
+                    <!-- Gallery / File Upload -->
+                    <label class="btn btn-secondary" style="flex: 1; margin: 0; display: block; border-color: var(--border);">
+                        📁 From Gallery
+                        <input type="file" accept="image/*" id="galleryInput">
+                    </label>
+                </div>
             </div>
 
-            <!-- Capture Button (hidden until camera starts) -->
-            <button class="btn" id="capture-btn" style="display: none; background-color: #cf222e;">
-                🔴 Capture Frame & Test
-            </button>
+            <!-- Active Camera Controls -->
+            <div id="active-cam-controls" style="display: none; margin-top: 8px;">
+                <button class="btn btn-danger" id="capture-btn" style="margin-bottom: 8px;">
+                    🔴 Capture Frame & Run Test
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-secondary" id="switch-cam-btn" style="flex: 1; margin: 0;">
+                        🔄 Flip Camera
+                    </button>
+                    <button class="btn btn-secondary" id="stop-cam-btn" style="flex: 1; margin: 0;">
+                        ✕ Close Camera
+                    </button>
+                </div>
+            </div>
             
             <div id="loading" class="loading">Executing Inference...</div>
             <canvas id="canvas" style="display: none;"></canvas>
@@ -215,11 +307,92 @@
 
 </div>
 
+<!-- Modal: How to Connect ESP32 -->
+<div id="esp-modal" class="modal-overlay">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>📖 How to Connect ESP32 & Sensors</h3>
+            <button class="modal-close-btn" id="modal-close-btn">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p>FoodTrust reads real-time physical telemetry (temperature, humidity, chemical gas ADC, and ambient lux) to cross-validate visual powder analysis.</p>
+
+            <h4>1. Hardware Wiring & Pinout Table</h4>
+            <table class="guide-table">
+                <thead>
+                    <tr>
+                        <th>Sensor</th>
+                        <th>Measurement</th>
+                        <th>ESP32 Pin</th>
+                        <th>Power / Notes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>DHT22</strong></td>
+                        <td>Temp & Humidity</td>
+                        <td><code>GPIO 4</code></td>
+                        <td>3.3V or 5V (10kΩ pull-up between VCC & DATA)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>MQ-135</strong></td>
+                        <td>Volatile Gas ADC</td>
+                        <td><code>GPIO 34</code> (ADC1)</td>
+                        <td>5.0V (Requires 5V for internal heater coil)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>BH1750</strong></td>
+                        <td>Optical Lux</td>
+                        <td><code>GPIO 21 (SDA)</code><br><code>GPIO 22 (SCL)</code></td>
+                        <td>3.3V (I2C standard interface)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h4>2. Upload Firmware (Arduino IDE)</h4>
+            <ol style="margin-left: 20px; color: var(--text-muted); margin-bottom: 10px;">
+                <li>Open Arduino IDE and open sketch: <br><code>hardware/esp32_sensor_node.ino</code></li>
+                <li>Install required libraries via <em>Library Manager</em>:
+                    <ul style="margin-left: 20px; margin-top: 4px;">
+                        <li><strong>DHT sensor library</strong> by Adafruit</li>
+                        <li><strong>BH1750</strong> by Christopher Laws</li>
+                    </ul>
+                </li>
+                <li>Select Board: <strong>ESP32 Dev Module</strong>.</li>
+                <li>Select the COM port of your ESP32 and click <strong>Upload</strong>.</li>
+            </ol>
+
+            <h4>3. Connecting to FoodTrust</h4>
+            <ol style="margin-left: 20px; color: var(--text-muted); margin-bottom: 10px;">
+                <li>Plug your ESP32 into a USB port on this laptop.</li>
+                <li><strong>Crucial:</strong> Close the Arduino IDE Serial Monitor so the COM port is not locked!</li>
+                <li>Click <strong>⚡ Read ESP32 Sensor</strong> or enable <strong>Live Stream (2s)</strong> above.</li>
+                <li>When connected, the badge will turn <strong style="color:var(--success);">🟢 Connected: ESP32 (COMx)</strong> and real sensor values will populate.</li>
+            </ol>
+
+            <h4>4. Troubleshooting</h4>
+            <ul style="margin-left: 20px; color: var(--text-muted);">
+                <li><strong>Port not detected?</strong> Install the <code>CH340</code> or <code>CP2102</code> USB driver for your ESP32 board.</li>
+                <li><strong>No data streaming?</strong> Ensure your micro-USB / Type-C cable supports data transfer (not just power charging).</li>
+            </ul>
+
+            <div style="margin-top: 16px; text-align: right;">
+                <button class="btn btn-secondary btn-small" id="modal-ok-btn" style="width: auto; padding: 6px 16px;">Got It</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
-    const cameraInput = document.getElementById('cameraInput');
+    // DOM Elements
+    const galleryInput = document.getElementById('galleryInput');
+    const directCameraInput = document.getElementById('directCameraInput');
     const startCamBtn = document.getElementById('start-cam-btn');
     const captureBtn = document.getElementById('capture-btn');
+    const switchCamBtn = document.getElementById('switch-cam-btn');
+    const stopCamBtn = document.getElementById('stop-cam-btn');
     const controlsContainer = document.getElementById('controls-container');
+    const activeCamControls = document.getElementById('active-cam-controls');
     const videoWrapper = document.getElementById('video-wrapper');
     const liveVideo = document.getElementById('live-video');
     const previewWrapper = document.getElementById('preview-wrapper');
@@ -229,14 +402,36 @@
     const probContainer = document.getElementById('prob-container');
     const canvas = document.getElementById('canvas');
 
+    // Modal Elements
+    const espModal = document.getElementById('esp-modal');
+    const btnShowEspGuide = document.getElementById('btn-show-esp-guide');
+    const modalCloseBtn = document.getElementById('modal-close-btn');
+    const modalOkBtn = document.getElementById('modal-ok-btn');
+
+    // Telemetry Elements
+    const btnReadEsp32 = document.getElementById('btn-read-esp32');
+    const chkAutoSync = document.getElementById('chk-auto-sync-esp32');
+    const esp32Badge = document.getElementById('esp32-status-badge');
+    const esp32SourceInfo = document.getElementById('esp32-source-info');
+    let autoSyncTimer = null;
+
     let currentObjectUrl = null;
     let localStream = null;
+    let currentFacingMode = 'environment';
+
+    // --- MODAL CONTROLS ---
+    btnShowEspGuide.addEventListener('click', () => { espModal.style.display = 'flex'; });
+    modalCloseBtn.addEventListener('click', () => { espModal.style.display = 'none'; });
+    modalOkBtn.addEventListener('click', () => { espModal.style.display = 'none'; });
+    window.addEventListener('click', (e) => {
+        if (e.target === espModal) espModal.style.display = 'none';
+    });
 
     function resetUI() {
         resultsContainer.style.display = 'none';
         previewWrapper.style.display = 'none';
         videoWrapper.style.display = 'none';
-        captureBtn.style.display = 'none';
+        activeCamControls.style.display = 'none';
         controlsContainer.style.display = 'block';
         if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
         stopCamera();
@@ -247,37 +442,99 @@
             localStream.getTracks().forEach(track => track.stop());
             localStream = null;
         }
+        liveVideo.srcObject = null;
     }
 
-    // --- 1. LIVE IN-BROWSER CAMERA ---
-    startCamBtn.addEventListener('click', async () => {
+    // --- 1. ROBUST MULTI-STAGE WEBCAM / CAMERA STREAM ---
+    async function requestCameraStream(facing) {
+        // Stage 1: Ideal facingMode (mobile rear camera)
         try {
-            // Request the rear camera
-            localStream = await navigator.mediaDevices.getUserMedia({ 
-                video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } 
+            return await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                audio: false
             });
+        } catch (e1) {
+            console.warn("Stage 1 constraint failed, attempting Stage 2 standard video...", e1);
+        }
+
+        // Stage 2: Standard video resolution (laptops, USB webcams)
+        try {
+            return await navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+                audio: false
+            });
+        } catch (e2) {
+            console.warn("Stage 2 constraint failed, attempting Stage 3 basic video...", e2);
+        }
+
+        // Stage 3: Basic unconstrained video
+        return await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+        });
+    }
+
+    startCamBtn.addEventListener('click', async () => {
+        // Check if mediaDevices API is available (requires HTTPS or localhost)
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            alert("Live in-browser webcam streaming requires HTTPS or localhost. Opening your device camera directly instead.");
+            directCameraInput.click();
+            return;
+        }
+
+        try {
+            stopCamera();
+            localStream = await requestCameraStream(currentFacingMode);
             liveVideo.srcObject = localStream;
+            
+            // Ensure muted video plays smoothly across all mobile/desktop browsers
+            liveVideo.muted = true;
+            await liveVideo.play();
             
             controlsContainer.style.display = 'none';
             videoWrapper.style.display = 'block';
-            captureBtn.style.display = 'block';
+            activeCamControls.style.display = 'block';
             resultsContainer.style.display = 'none';
             previewWrapper.style.display = 'none';
         } catch (err) {
-            alert("Camera access denied or HTTPS not used. Error: " + err.message);
+            console.error("Camera access failed:", err);
+            alert("Unable to open live webcam stream (" + err.message + "). Opening your device's photo camera directly instead.");
+            directCameraInput.click();
         }
     });
 
+    switchCamBtn.addEventListener('click', async () => {
+        currentFacingMode = (currentFacingMode === 'environment') ? 'user' : 'environment';
+        try {
+            stopCamera();
+            localStream = await requestCameraStream(currentFacingMode);
+            liveVideo.srcObject = localStream;
+            liveVideo.muted = true;
+            await liveVideo.play();
+        } catch (err) {
+            console.warn("Could not switch camera:", err);
+        }
+    });
+
+    stopCamBtn.addEventListener('click', () => {
+        resetUI();
+    });
+
     captureBtn.addEventListener('click', () => {
-        // Draw the current video frame to a canvas
+        if (!liveVideo.videoWidth || !liveVideo.videoHeight) {
+            alert("Camera video feed not ready yet. Please wait a second and try again.");
+            return;
+        }
+
+        // Draw current video frame to canvas
         canvas.width = liveVideo.videoWidth;
         canvas.height = liveVideo.videoHeight;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(liveVideo, 0, 0, canvas.width, canvas.height);
         
-        stopCamera(); // Turn off the camera hardware
+        stopCamera();
         videoWrapper.style.display = 'none';
-        captureBtn.style.display = 'none';
+        activeCamControls.style.display = 'none';
         
         // Convert canvas to a blob/file and upload
         canvas.toBlob((blob) => {
@@ -294,12 +551,13 @@
         }, "image/jpeg", 0.95);
     });
 
-    // --- 2. UPLOAD FROM GALLERY ---
-    cameraInput.addEventListener('change', function(e) {
-        const file = e.target.files[0];
+    // --- 2. UPLOAD FROM GALLERY OR DIRECT CAMERA INPUT ---
+    function handleSelectedFile(file) {
         if (!file) return;
 
         controlsContainer.style.display = 'none';
+        activeCamControls.style.display = 'none';
+        videoWrapper.style.display = 'none';
         
         if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
         currentObjectUrl = URL.createObjectURL(file);
@@ -308,9 +566,17 @@
         
         previewWrapper.style.display = 'block';
         uploadImage(file);
+    }
+
+    galleryInput.addEventListener('change', function(e) {
+        handleSelectedFile(e.target.files[0]);
     });
 
-    // --- 3. UPLOAD LOGIC ---
+    directCameraInput.addEventListener('change', function(e) {
+        handleSelectedFile(e.target.files[0]);
+    });
+
+    // --- 3. UPLOAD & INFERENCE LOGIC ---
     function uploadImage(file) {
         loading.style.display = 'block';
         
@@ -318,7 +584,7 @@
         formData.append("image", file);
         formData.append("food_type", document.getElementById('food-type-select').value);
         
-        // Append sensor data if provided
+        // Append sensor data only if actual numbers are present
         const temp = document.getElementById('sensor-temp').value;
         const hum = document.getElementById('sensor-hum').value;
         const gas = document.getElementById('sensor-gas').value;
@@ -339,7 +605,7 @@
             resultsContainer.style.display = 'block';
             
             if(data.error) {
-                document.getElementById('res-class').innerText = "ERROR";
+                document.getElementById('res-class').innerText = "ERROR: " + data.error;
                 document.getElementById('res-class').className = "text-danger";
                 return;
             }
@@ -362,7 +628,7 @@
             } else {
                 actionEl.innerText = "REJECT_QUARANTINE";
                 actionEl.className = "text-danger";
-                document.getElementById('res-hash').innerText = "BLOCKED";
+                document.getElementById('res-hash').innerText = data.blockchain_hash || "BLOCKED";
             }
 
             // Populate Probabilities
@@ -384,50 +650,67 @@
         .catch(err => {
             loading.style.display = 'none';
             controlsContainer.style.display = 'block';
-            alert("Network Error");
+            alert("Inference request failed: " + err.message);
         });
     }
 
-    // --- 4. ESP32 TELEMETRY & AUTO-SYNC ---
-    const btnReadEsp32 = document.getElementById('btn-read-esp32');
-    const chkAutoSync = document.getElementById('chk-auto-sync-esp32');
-    const esp32Badge = document.getElementById('esp32-status-badge');
-    const esp32SourceInfo = document.getElementById('esp32-source-info');
-    let autoSyncTimer = null;
-
-    async function fetchESP32Telemetry() {
+    // --- 4. PHYSICAL ESP32 TELEMETRY (NO SIMULATION) ---
+    async function fetchESP32Telemetry(isManualTrigger = false) {
         try {
             const res = await fetch('/sensor/live');
             const data = await res.json();
             
-            document.getElementById('sensor-temp').value = data.temp;
-            document.getElementById('sensor-hum').value = data.hum;
-            document.getElementById('sensor-gas').value = data.gas;
-            document.getElementById('sensor-light').value = data.light;
+            if (data.is_hardware_connected && data.temp !== null) {
+                // Physical hardware connected & streaming valid values
+                document.getElementById('sensor-temp').value = data.temp;
+                document.getElementById('sensor-hum').value = data.hum;
+                document.getElementById('sensor-gas').value = data.gas;
+                document.getElementById('sensor-light').value = data.light;
 
-            if (data.is_hardware_connected) {
-                esp32Badge.innerText = '● Connected: ' + data.source;
+                esp32Badge.innerText = '🟢 ' + data.source;
                 esp32Badge.style.background = '#dafbe1';
                 esp32Badge.style.color = '#1a7f37';
-            } else {
-                esp32Badge.innerText = '● ' + data.source;
+                esp32SourceInfo.innerText = 'Live telemetry streaming from ' + data.port + ' | Last update: ' + data.timestamp;
+            } else if (data.is_hardware_connected) {
+                // Port open, waiting for sensor data
+                document.getElementById('sensor-temp').value = '';
+                document.getElementById('sensor-hum').value = '';
+                document.getElementById('sensor-gas').value = '';
+                document.getElementById('sensor-light').value = '';
+
+                esp32Badge.innerText = '🟡 ' + data.source;
                 esp32Badge.style.background = '#fff8c5';
                 esp32Badge.style.color = '#9a6700';
+                esp32SourceInfo.innerText = data.message || 'Connected to port, waiting for sensor packet...';
+            } else {
+                // Hardware disconnected - DO NOT show fake data
+                document.getElementById('sensor-temp').value = '';
+                document.getElementById('sensor-hum').value = '';
+                document.getElementById('sensor-gas').value = '';
+                document.getElementById('sensor-light').value = '';
+
+                esp32Badge.innerText = '❌ ESP32 Disconnected';
+                esp32Badge.style.background = '#ffebe9';
+                esp32Badge.style.color = '#cf222e';
+                esp32SourceInfo.innerText = 'ESP32 not detected. Connect via USB or click "How to Connect" for guide.';
+
+                if (isManualTrigger) {
+                    alert("No ESP32 detected on USB ports.\n\nPlease:\n1. Plug your ESP32 into a USB port on this computer.\n2. Click 'How to Connect' to view the wiring diagram and upload guide.");
+                }
             }
-            esp32SourceInfo.innerText = 'Last sync: ' + data.timestamp + ' | Source: ' + data.source;
         } catch (err) {
-            esp32SourceInfo.innerText = 'Failed to poll ESP32: ' + err.message;
+            esp32SourceInfo.innerText = 'Error checking ESP32: ' + err.message;
         }
     }
 
     btnReadEsp32.addEventListener('click', () => {
-        fetchESP32Telemetry();
+        fetchESP32Telemetry(true);
     });
 
     chkAutoSync.addEventListener('change', (e) => {
         if (e.target.checked) {
-            fetchESP32Telemetry();
-            autoSyncTimer = setInterval(fetchESP32Telemetry, 2000);
+            fetchESP32Telemetry(false);
+            autoSyncTimer = setInterval(() => fetchESP32Telemetry(false), 2000);
         } else {
             if (autoSyncTimer) clearInterval(autoSyncTimer);
             autoSyncTimer = null;
@@ -435,7 +718,7 @@
     });
 
     // Initial passive poll
-    fetchESP32Telemetry();
+    fetchESP32Telemetry(false);
 
 </script>
 

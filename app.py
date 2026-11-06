@@ -117,17 +117,19 @@ def index():
 
 @app.route('/sensor/live', methods=['GET'])
 def get_sensor_live():
-    """Returns real-time telemetry from connected ESP32, or fallback simulation"""
+    """Returns real-time telemetry from connected ESP32, or disconnected status (no simulation)"""
     if esp32_sensor_reader:
         telemetry = esp32_sensor_reader.read_telemetry()
         return jsonify(telemetry)
     return jsonify({
-        "temp": 28.0,
-        "hum": 60.0,
-        "gas": 410,
-        "light": 320.0,
-        "source": "Default fallback (Reader not initialized)",
+        "temp": None,
+        "hum": None,
+        "gas": None,
+        "light": None,
+        "source": "Disconnected",
+        "port": None,
         "is_hardware_connected": False,
+        "message": "ESP32 Reader not initialized",
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
     })
 

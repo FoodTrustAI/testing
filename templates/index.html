@@ -178,13 +178,15 @@
         </div>
         <div class="panel-body">
             
-            <!-- Food Type Selection -->
-            <div style="margin-bottom: 15px;">
-                <label style="color: var(--text-main); font-weight: 600; font-size: 13px; margin-bottom: 5px; display: block;">Select Food Type:</label>
-                <select id="food-type-select" style="width: 100%; padding: 10px; background: #ffffff; color: #000000; border: 1px solid #d0d7de; border-radius: 6px; font-size: 14px;">
-                    <option value="Chilli">🌶️ Red Chilli Powder</option>
-                    <option value="Turmeric">🫚 Turmeric Powder</option>
-                </select>
+            <!-- Target Sample Banner -->
+            <div style="margin-bottom: 15px; padding: 10px 14px; background: #fff5f5; border: 1px solid #ffc1c0; border-radius: 6px; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <div style="color: #cf222e; font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                        🌶️ Target: Red Chilli Powder
+                    </div>
+                    <p style="color: #57606a; font-size: 11px; margin-top: 2px;">Authenticity testing & non-chilli screening</p>
+                </div>
+                <span style="background: #cf222e; color: #fff; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 12px; letter-spacing: 0.5px;">ACTIVE INSPECTOR</span>
             </div>
 
             <!-- IoT Sensor Telemetry & ESP32 Acquisition -->
@@ -279,26 +281,21 @@
     <!-- Results Panel -->
     <div class="results-container" id="results-container">
         <div class="panel">
-            <div class="panel-header">Inference Telemetry</div>
+            <div class="panel-header">Red Chilli Assessment Telemetry</div>
             <div class="panel-body" style="padding: 0;">
                 <table>
                     <tbody>
-                        <tr><th>Primary Classification</th><td id="res-class">--</td></tr>
+                        <tr><th>Sample Identification</th><td id="res-class">--</td></tr>
+                        <tr><th>Authenticity Result</th><td id="res-authenticity">--</td></tr>
                         <tr><th>Confidence Score</th><td id="res-conf">--</td></tr>
-                        <tr><th>Inference Latency</th><td id="res-time">--</td></tr>
                         <tr><th>System Decision</th><td id="res-action">--</td></tr>
+                        <tr><th>Analysis Details</th><td id="res-details" style="font-size: 11px;">--</td></tr>
                         <tr><th>Blockchain Hash</th><td id="res-hash" style="word-break: break-all;">--</td></tr>
+                        <tr><th>Inference Latency</th><td id="res-time">--</td></tr>
                         <tr><th>Image Resolution</th><td id="res-dim">--</td></tr>
                         <tr><th>Timestamp</th><td id="res-timestamp">--</td></tr>
                     </tbody>
                 </table>
-            </div>
-        </div>
-
-        <div class="panel">
-            <div class="panel-header">All Class Probabilities</div>
-            <div class="panel-body" id="prob-container">
-                <!-- Dynamically injected -->
             </div>
         </div>
         
@@ -399,7 +396,6 @@
     const previewImage = document.getElementById('preview');
     const loading = document.getElementById('loading');
     const resultsContainer = document.getElementById('results-container');
-    const probContainer = document.getElementById('prob-container');
     const canvas = document.getElementById('canvas');
 
     // Modal Elements
@@ -582,7 +578,6 @@
         
         const formData = new FormData();
         formData.append("image", file);
-        formData.append("food_type", document.getElementById('food-type-select').value);
         
         // Append sensor data only if actual numbers are present
         const temp = document.getElementById('sensor-temp').value;
@@ -615,10 +610,12 @@
             classEl.innerText = data.class;
             classEl.className = data.is_safe ? "text-success" : "text-danger";
             
-            document.getElementById('res-conf').innerText = data.confidence.toFixed(2) + "%";
+            document.getElementById('res-authenticity').innerText = data.authenticity_label || "--";
+            document.getElementById('res-conf').innerText = data.confidence.toFixed(1) + "%";
             document.getElementById('res-time').innerText = data.process_time_ms + " ms";
+            document.getElementById('res-details').innerText = data.details || "--";
             document.getElementById('res-dim').innerText = data.image_width + " x " + data.image_height;
-            document.getElementById('res-timestamp').innerText = new Date().toISOString();
+            document.getElementById('res-timestamp').innerText = new Date().toLocaleTimeString();
             
             const actionEl = document.getElementById('res-action');
             if(data.is_safe) {
@@ -629,22 +626,6 @@
                 actionEl.innerText = "REJECT_QUARANTINE";
                 actionEl.className = "text-danger";
                 document.getElementById('res-hash').innerText = data.blockchain_hash || "BLOCKED";
-            }
-
-            // Populate Probabilities
-            probContainer.innerHTML = '';
-            for (const [className, prob] of Object.entries(data.all_probabilities)) {
-                probContainer.innerHTML += `
-                    <div class="prob-row">
-                        <div class="prob-label">
-                            <span>${className}</span>
-                            <span>${prob.toFixed(2)}%</span>
-                        </div>
-                        <div class="prob-bar-bg">
-                            <div class="prob-bar-fg" style="width: ${prob}%;"></div>
-                        </div>
-                    </div>
-                `;
             }
         })
         .catch(err => {

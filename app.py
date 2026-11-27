@@ -1,15 +1,31 @@
+import json
 import os
+import time
+from collections import OrderedDict
+
+import joblib
 import torch
 import torch.nn as nn
-from torchvision import models, transforms
+from flask import Flask, jsonify, request
 from PIL import Image
-from flask import Flask, request, jsonify
-import hashlib
-import time
-import joblib
-import numpy as np
+from torchvision import models, transforms
 
-app = Flask(__name__, static_folder='templates')
+from verdict_agent import (
+    CANONICAL_CLASSES,
+    FoodTrustVerdictAgent,
+    PatternKnowledgeBase,
+    Qwen35AgentClient,
+    SpicePerceptionTools,
+)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+app = Flask(__name__, root_path=BASE_DIR, static_folder=os.path.join(BASE_DIR, "templates"))
+AGENT_MEMORY_DIR = os.path.join(BASE_DIR, "agent_memory")
+AGENT_SECRET_PATH = os.path.join(BASE_DIR, ".agent_secret.json")
+PENDING_CASES_PATH = os.path.join(AGENT_MEMORY_DIR, "pending_cases.json")
+MAIN_DEPLOYMENT_KNOWLEDGE_DIR = os.path.abspath(
+    os.path.join(BASE_DIR, "..", "FoodTrust-deployed", "deployment_knowledge")
+)
 
 # ==========================================
 # STAGE 1: THE GATEKEEPER AI (ImageNet)
@@ -20,58 +36,13 @@ gatekeeper = models.mobilenet_v2(weights=gatekeeper_weights)
 gatekeeper.eval()
 gatekeeper_classes = gatekeeper_weights.meta["categories"]
 
-def is_food_or_powder_context(category_name):
-    # ImageNet lacks dedicated spice powder classes and frequently assigns textile/aggregate texture labels
-    # (e.g. 'wool', 'velvet', 'dishrag', 'sand') to macro photos of fine spice granules.
-    safe_words = [
-        'powder', 'sand', 'soil', 'earth', 'plate', 'bowl', 'cup', 'dish',
-        'tray', 'pot', 'grocery', 'menu', 'salt', 'dough', 'volcano',
-        'packet', 'spice', 'mortar', 'cauldron', 'bucket', 'tub',
-        'wool', 'velvet', 'dishrag', 'sponge', 'fleece', 'envelope', 'texture'
-    ]
-    return any(word in category_name.lower() for word in safe_words)
-
 # ==========================================
-# STAGE 2: MULTIMODAL PIPELINE & CLASS MAPPING
+# STAGE 2: VISION, SENSOR & AGENT INITIALIZATION
 # ==========================================
-print("Loading Stage 2: Multimodal Pipeline...")
-
-# Exact alphabetical order created by PyTorch ImageFolder during training:
-# Index 0: Red_Chilli_Adulterated
-# Index 1: Red_Chilli_Authentic
-# Index 2: Turmeric_Adulterated
-# Index 3: Turmeric_Authentic
-ORDERED_MODEL_CLASSES = [
-    "Red_Chilli_Adulterated",
-    "Red_Chilli_Authentic",
-    "Turmeric_Adulterated",
-    "Turmeric_Authentic"
-]
-
-SPICE_MAPPING = {
-    "Chilli": {
-        "idx_adulterated": 0,
-        "idx_authentic": 1,
-        "label_adulterated": "Adulterated Chilli",
-        "label_authentic": "Authentic Chilli",
-        "peer_spice": "Turmeric",
-        "peer_indices": [2, 3]
-    },
-    "Turmeric": {
-        "idx_adulterated": 2,
-        "idx_authentic": 3,
-        "label_adulterated": "Adulterated Turmeric",
-        "label_authentic": "Authentic Turmeric",
-        "peer_spice": "Chilli",
-        "peer_indices": [0, 1]
-    }
-}
-
-# Load Vision Model
+print("Loading Stage 2: Multimodal Vision & Verdict Agent...")
 vision_model = models.mobilenet_v2(weights=None)
 vision_model.classifier[1] = nn.Linear(vision_model.last_channel, 4)
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "model", "FoodTrust-model.pth")
 if not os.path.exists(MODEL_PATH):
     alt_path = os.path.join(BASE_DIR, "..", "FoodTrust-model", "FoodTrust-model.pth")
@@ -79,13 +50,13 @@ if not os.path.exists(MODEL_PATH):
         MODEL_PATH = alt_path
 
 if os.path.exists(MODEL_PATH):
-    vision_model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device('cpu')))
+    vision_model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device("cpu")))
     vision_model.eval()
     print(f"[FoodTrust] Vision Model loaded from {MODEL_PATH}")
 else:
+    vision_model = None
     print("[FoodTrust] Warning: FoodTrust-model.pth not found!")
 
-# Load Sensor & Fusion (if available)
 sensor_model = None
 fusion_model = None
 try:
@@ -93,9 +64,8 @@ try:
     fusion_model = joblib.load(os.path.join(BASE_DIR, "model", "fusion_model.joblib"))
     print("[FoodTrust] Sensor and Fusion models loaded.")
 except Exception:
-    print("[FoodTrust] Sensor/Fusion models not found. Running in Vision-Only mode.")
+    print("[FoodTrust] Sensor/Fusion models not found. Running in Vision + Agent mode.")
 
-# Initialize ESP32 IoT Sensor Reader
 try:
     from esp32_reader import ESP32SensorReader
     esp32_sensor_reader = ESP32SensorReader()
@@ -111,16 +81,80 @@ transform = transforms.Compose([
     transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
 ])
 
-@app.route('/')
-def index():
-    return app.send_static_file('index.html')
 
-@app.route('/sensor/live', methods=['GET'])
+def _load_agent_config():
+    cfg = {
+        "backend": os.environ.get("FOODTRUST_AGENT_BACKEND", "auto"),
+        "model_id": os.environ.get("QWEN_MODEL", "Qwen/Qwen3.5-9B"),
+        "endpoint_url": os.environ.get("QWEN_ENDPOINT", ""),
+        "api_token": os.environ.get("HF_TOKEN", "") or os.environ.get("HUGGINGFACE_HUB_TOKEN", ""),
+    }
+    if os.path.exists(AGENT_SECRET_PATH):
+        try:
+            with open(AGENT_SECRET_PATH, "r", encoding="utf-8") as f:
+                saved = json.load(f)
+            for k in ("backend", "model_id", "endpoint_url", "api_token"):
+                if saved.get(k):
+                    cfg[k] = saved[k]
+        except Exception:
+            pass
+    return cfg
+
+
+def _build_verdict_agent():
+    cfg = _load_agent_config()
+    tools = SpicePerceptionTools(
+        gatekeeper_model=gatekeeper,
+        gatekeeper_classes=gatekeeper_classes,
+        vision_model=vision_model,
+        transform=transform,
+        sensor_model=sensor_model,
+        fusion_model=fusion_model,
+    )
+    kb = PatternKnowledgeBase(storage_dir=AGENT_MEMORY_DIR, read_only=False)
+    qwen_client = Qwen35AgentClient(
+        backend=cfg["backend"],
+        model_id=cfg["model_id"],
+        endpoint_url=cfg["endpoint_url"],
+        api_token=cfg["api_token"],
+    )
+    return FoodTrustVerdictAgent(tools=tools, knowledge_base=kb, qwen_client=qwen_client, mode="testing")
+
+
+verdict_agent = _build_verdict_agent()
+
+
+def _load_pending_cases():
+    if os.path.exists(PENDING_CASES_PATH):
+        try:
+            with open(PENDING_CASES_PATH, "r", encoding="utf-8") as f:
+                return OrderedDict(json.load(f))
+        except Exception:
+            pass
+    return OrderedDict()
+
+
+def _save_pending_cases(cache):
+    os.makedirs(AGENT_MEMORY_DIR, exist_ok=True)
+    while len(cache) > 60:
+        cache.popitem(last=False)
+    with open(PENDING_CASES_PATH, "w", encoding="utf-8") as f:
+        json.dump(cache, f, indent=2)
+
+
+PENDING_CASES = _load_pending_cases()
+
+
+@app.route("/")
+def index():
+    return app.send_static_file("index.html")
+
+
+@app.route("/sensor/live", methods=["GET"])
 def get_sensor_live():
-    """Returns real-time telemetry from connected ESP32, or disconnected status (no simulation)"""
+    """Returns real-time telemetry from connected ESP32, or disconnected status (no simulation)."""
     if esp32_sensor_reader:
-        telemetry = esp32_sensor_reader.read_telemetry()
-        return jsonify(telemetry)
+        return jsonify(esp32_sensor_reader.read_telemetry())
     return jsonify({
         "temp": None,
         "hum": None,
@@ -130,162 +164,168 @@ def get_sensor_live():
         "port": None,
         "is_hardware_connected": False,
         "message": "ESP32 Reader not initialized",
-        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S")
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
     })
 
-@app.route('/predict', methods=['POST'])
+
+@app.route("/predict", methods=["POST"])
 def predict():
-    if 'image' not in request.files:
+    """Runs perception tools -> agent calculation -> returns candidate verdict for human review."""
+    if "image" not in request.files:
         return jsonify({"error": "No image uploaded"}), 400
 
-    file = request.files['image']
+    file = request.files["image"]
+    image_name = file.filename or "uploaded_sample.jpg"
+
+    telemetry = None
+    temp = request.form.get("temp")
+    if temp is not None and str(temp).strip() != "":
+        try:
+            telemetry = {
+                "temp": float(temp),
+                "hum": float(request.form.get("hum") or 0.0),
+                "gas": float(request.form.get("gas") or 0.0),
+                "light": float(request.form.get("light") or 0.0),
+            }
+        except ValueError:
+            telemetry = None
 
     try:
-        img = Image.open(file.stream).convert('RGB')
-        input_tensor = transform(img).unsqueeze(0)
-        start_time = time.time()
+        img = Image.open(file.stream).convert("RGB")
+        result = verdict_agent.run_verdict(img, telemetry=telemetry)
 
-        # 1. GATEKEEPER (Context Screening)
-        with torch.no_grad():
-            gk_out = gatekeeper(input_tensor)
-            gk_probs = torch.nn.functional.softmax(gk_out[0], dim=0)
-            gk_top_prob, gk_top_idx = torch.max(gk_probs, 0)
-            gatekeeper_pred = gatekeeper_classes[gk_top_idx.item()]
-            gk_confidence = float(gk_top_prob.item())
-
-        is_rejected_by_gatekeeper = False
-        if gk_confidence > 0.40 and not is_food_or_powder_context(gatekeeper_pred):
-            is_rejected_by_gatekeeper = True
-
-        # 2. VISION PREDICTION ACROSS CLASSES
-        with torch.no_grad():
-            outputs = vision_model(input_tensor)
-            v_probs = torch.nn.functional.softmax(outputs[0], dim=0)
-
-        # Class indices:
-        # 0: Red_Chilli_Adulterated, 1: Red_Chilli_Authentic
-        # 2: Turmeric_Adulterated,   3: Turmeric_Authentic
-        p_chilli_adulterated   = float(v_probs[0].item())
-        p_chilli_authentic     = float(v_probs[1].item())
-        p_turmeric_adulterated = float(v_probs[2].item())
-        p_turmeric_authentic   = float(v_probs[3].item())
-
-        prob_chilli = p_chilli_adulterated + p_chilli_authentic
-        prob_turmeric = p_turmeric_adulterated + p_turmeric_authentic
-
-        # 3. SPECTRO-CHROMINANCE & TEXTURE ANALYSIS (OPTION 1 HYBRID ENGINE)
-        arr = np.array(img, dtype=np.float32)
-        h, w, _ = arr.shape
-        crop = arr[int(h * 0.20):int(h * 0.80), int(w * 0.20):int(w * 0.80)]
-        r = float(np.mean(crop[:, :, 0]))
-        g = float(np.mean(crop[:, :, 1]))
-        b = float(np.mean(crop[:, :, 2]))
-
-        rg_ratio = r / (g + 1e-5)
-        rb_diff = r - b
-        chroma = ((r - b) / (r + g + b + 1e-5)) * 255.0
-
-        crop_uint8 = crop.astype(np.uint8)
-        max_c = np.maximum(np.maximum(crop_uint8[:, :, 0], crop_uint8[:, :, 1]), crop_uint8[:, :, 2])
-        min_c = np.minimum(np.minimum(crop_uint8[:, :, 0], crop_uint8[:, :, 1]), crop_uint8[:, :, 2])
-        delta = max_c - min_c
-        sat = float(np.mean(np.where(max_c == 0, 0, (delta / (max_c.astype(np.float32) + 1e-5)) * 255.0)))
-
-        gray = 0.299 * crop[:, :, 0] + 0.587 * crop[:, :, 1] + 0.114 * crop[:, :, 2]
-        lap = (
-            np.roll(gray, 1, axis=0) + np.roll(gray, -1, axis=0) +
-            np.roll(gray, 1, axis=1) + np.roll(gray, -1, axis=1) - 4 * gray
-        )
-        lap_var = float(np.var(lap))
-
-        # 4. RED CHILLI IDENTIFICATION DECISION
-        if is_rejected_by_gatekeeper:
-            clean_gk_label = gatekeeper_pred.replace('_', ' ').title()
-            final_class = "Undefined Object (Not Red Chilli)"
-            final_is_safe = False
-            is_red_chilli = False
-            final_confidence = round(gk_confidence * 100, 1)
-            authenticity_label = f"Undefined Object: {clean_gk_label}"
-            mock_hash = "BLOCKED_UNDEFINED_OBJECT"
-            details = f"Gatekeeper screened sample as non-food object ({clean_gk_label})."
-
-        elif r < 80 or b > r or g > (r * 0.90) or rg_ratio < 1.45 or rb_diff < 50:
-            final_class = "Not Red Chilli"
-            final_is_safe = False
-            is_red_chilli = False
-            final_confidence = 98.5
-            authenticity_label = "Rejected (Sample is not Red Chilli)"
-            mock_hash = "BLOCKED_NOT_RED_CHILLI"
-            details = "Sample spectral/color profile does not match Red Chilli powder (Detected other substance/spice)."
-
-        else:
-            # Verified Red Chilli powder -> Assess Authenticity via Light-Invariant Capsaicin Chrominance
-            is_red_chilli = True
-            # Pure chilli capsaicin has R/G >= 2.70 across all camera lightings (Mean: 3.46)
-            # Brick powder silicates drop R/G to 1.86 - 2.34
-            is_authentic = (rg_ratio >= 2.70)
-
-            if is_authentic:
-                final_class = "Authentic Red Chilli"
-                final_is_safe = True
-                auth_score = min(99.4, 75.0 + (rg_ratio - 2.70) * 30.0)
-                final_confidence = round(auth_score, 1)
-                authenticity_label = f"{final_confidence}% Authentic"
-                mock_hash = "0x" + hashlib.sha256(f"{final_class}{time.time()}".encode()).hexdigest()[:40]
-                details = f"Pure Authentic Red Chilli: Natural high capsaicin chrominance (R/G ratio: {rg_ratio:.2f}). Zero brick dust silicates."
-            else:
-                final_class = "Adulterated Red Chilli"
-                final_is_safe = False
-                adul_score = min(99.2, 70.0 + (2.70 - rg_ratio) * 35.0)
-                final_confidence = round(adul_score, 1)
-                authenticity_label = f"{final_confidence}% Adulterated"
-                mock_hash = "BLOCKED_ADULTERATED"
-                details = f"Adulteration detected: Duller chrominance from brick powder additives (R/G ratio: {rg_ratio:.2f})."
-
-        # 5. SENSOR / FUSION CROSS-VALIDATION (If hardware telemetry provided)
-        temp = request.form.get('temp')
-        if temp and is_red_chilli and sensor_model and fusion_model:
-            try:
-                s_input = [[
-                    float(temp),
-                    float(request.form.get('hum', 0)),
-                    float(request.form.get('gas', 0)),
-                    float(request.form.get('light', 0))
-                ]]
-                s_probs = sensor_model.predict_proba(s_input)[0]
-                combined_features = [v_probs.cpu().numpy().tolist() + s_probs.tolist()]
-                fusion_pred = fusion_model.predict(combined_features)[0]
-                final_class = str(fusion_pred)
-                final_is_safe = "Authentic" in final_class
-                final_confidence = round(float(np.max(fusion_model.predict_proba(combined_features))) * 100, 2)
-                authenticity_label = f"{final_confidence}% {final_class}"
-            except Exception as fe:
-                print(f"⚠️ Sensor fusion calculation skipped: {fe}")
-
-        process_time = round((time.time() - start_time) * 1000)
-
-        result = {
-            "class": final_class,
-            "confidence": final_confidence,
-            "is_safe": final_is_safe,
-            "is_red_chilli": is_red_chilli,
-            "authenticity_label": authenticity_label,
-            "chilli_match_pct": round(prob_chilli * 100, 1) if is_red_chilli else 0.0,
-            "process_time_ms": process_time,
-            "blockchain_hash": mock_hash,
-            "image_width": img.width,
-            "image_height": img.height,
-            "gatekeeper_prediction": gatekeeper_pred,
-            "details": details
+        PENDING_CASES[result["case_id"]] = {
+            "evidence": result["model_evidence"],
+            "agent_verdict": result["class"],
+            "image_name": image_name,
         }
+        _save_pending_cases(PENDING_CASES)
         return jsonify(result)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-            
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+
+@app.route("/review", methods=["POST"])
+def submit_human_review():
+    """Human Review Gate on Testing side: confirms or corrects agent verdict and teaches new patterns."""
+    payload = request.get_json(silent=True) or {}
+    case_id = (payload.get("case_id") or "").strip()
+    human_verdict = (payload.get("human_verdict") or "").strip()
+    human_note = payload.get("human_note") or ""
+
+    if not case_id:
+        return jsonify({"error": "Missing case_id"}), 400
+    if human_verdict not in CANONICAL_CLASSES:
+        return jsonify({"error": f"human_verdict must be one of {CANONICAL_CLASSES}"}), 400
+
+    case_record = PENDING_CASES.get(case_id)
+    if not case_record:
+        return jsonify({"error": f"Case {case_id} not found in pending testing cases"}), 404
+
+    review_outcome = verdict_agent.kb.record_human_review(
+        case_id=case_id,
+        evidence=case_record["evidence"],
+        agent_verdict=case_record["agent_verdict"],
+        human_verdict=human_verdict,
+        human_note=human_note,
+        image_name=case_record.get("image_name", "sample.jpg"),
+    )
+
+    PENDING_CASES.pop(case_id, None)
+    _save_pending_cases(PENDING_CASES)
+    return jsonify(review_outcome)
+
+
+@app.route("/agent/knowledge", methods=["GET"])
+def get_agent_knowledge():
+    """Returns testing review stats, learned patterns, calibrated thresholds, and sync status."""
+    verdict_agent.kb.reload()
+    k = verdict_agent.kb.knowledge
+
+    dep_manifest = None
+    manifest_file = os.path.join(MAIN_DEPLOYMENT_KNOWLEDGE_DIR, "deployment_manifest.json")
+    if os.path.exists(manifest_file):
+        try:
+            with open(manifest_file, "r", encoding="utf-8") as mf:
+                dep_manifest = json.load(mf)
+        except Exception:
+            dep_manifest = None
+
+    testing_reviews = k["stats"].get("total_reviews", 0)
+    dep_reviews = dep_manifest.get("total_reviews", 0) if dep_manifest else 0
+
+    return jsonify({
+        "stats": k["stats"],
+        "thresholds": k["thresholds"],
+        "safe_gk_exceptions": k.get("safe_gk_exceptions", []),
+        "learned_patterns": list(reversed(k.get("learned_patterns", []))),
+        "recent_reviews": list(reversed(k.get("verified_cases", [])[-10:])),
+        "deployment_sync": {
+            "deployment_dir": MAIN_DEPLOYMENT_KNOWLEDGE_DIR,
+            "published_manifest": dep_manifest,
+            "has_unpublished_changes": testing_reviews > dep_reviews or (
+                dep_manifest is not None and len(k.get("learned_patterns", [])) != dep_manifest.get("learned_patterns_count", 0)
+            ),
+        },
+    })
+
+
+@app.route("/agent/patterns/<pattern_id>", methods=["DELETE"])
+def delete_learned_pattern(pattern_id):
+    """Deletes a mistaken test review pattern during QA testing."""
+    deleted = verdict_agent.kb.delete_pattern(pattern_id)
+    if not deleted:
+        return jsonify({"error": f"Pattern {pattern_id} not found"}), 404
+    return jsonify({"status": "DELETED", "pattern_id": pattern_id})
+
+
+@app.route("/deploy/sync", methods=["POST"])
+def sync_to_main_deployment():
+    """Publishes human-verified learned patterns from Testing to Main Deployment."""
+    manifest = verdict_agent.kb.publish_to_deployment(MAIN_DEPLOYMENT_KNOWLEDGE_DIR)
+    return jsonify({
+        "status": "PUBLISHED_TO_MAIN_DEPLOYMENT",
+        "manifest": manifest,
+    })
+
+
+@app.route("/agent/config", methods=["GET", "POST"])
+def manage_agent_config():
+    """Inspects or updates Qwen/Qwen3.5-9B agent backend configuration safely."""
+    global verdict_agent
+
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        current = _load_agent_config()
+        new_cfg = {
+            "backend": data.get("backend", current["backend"]),
+            "model_id": (data.get("model_id") or current["model_id"]).strip(),
+            "endpoint_url": (data.get("endpoint_url") if "endpoint_url" in data else current["endpoint_url"] or "").strip(),
+            "api_token": (data.get("api_token") if "api_token" in data else current["api_token"] or "").strip(),
+        }
+        with open(AGENT_SECRET_PATH, "w", encoding="utf-8") as f:
+            json.dump(new_cfg, f, indent=2)
+        verdict_agent = _build_verdict_agent()
+
+    cfg = _load_agent_config()
+    url, model_name, token, resolved_mode = verdict_agent.qwen.resolved_target()
+    token_str = token or ""
+    masked = f"{token_str[:6]}...{token_str[-4:]}" if len(token_str) > 10 else ("***" if token_str else "")
+    return jsonify({
+        "backend": cfg["backend"],
+        "model_id": cfg["model_id"],
+        "endpoint_url": cfg["endpoint_url"],
+        "has_token": bool(token),
+        "masked_token": masked,
+        "resolved_mode": resolved_mode,
+        "active_endpoint": url,
+        "hardware_reality": {
+            "cuda_available": torch.cuda.is_available(),
+            "note": "No NVIDIA CUDA GPU detected on this host; local fallback uses fast Neuro-Symbolic Reasoner unless HF_TOKEN or Ollama/vLLM endpoint is configured.",
+        },
+    })
+
 
 if __name__ == "__main__":
-    print("\n🚀 Server is running! Connect your mobile phone or browser to test.")
+    print("\n[FoodTrust Testing Server] Running with Agentic Verdict & Human Review Learning Gate on port 5000.")
     app.run(host="0.0.0.0", port=5000, debug=True)

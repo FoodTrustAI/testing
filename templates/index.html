@@ -160,14 +160,36 @@
         .guide-table { width: 100%; border: 1px solid var(--border); margin: 8px 0 14px 0; border-collapse: collapse; }
         .guide-table th, .guide-table td { padding: 6px 8px; border: 1px solid var(--border); font-size: 12px; }
         .guide-table th { background: #f6f8fa; font-weight: 600; text-align: left; color: var(--text-main); }
+
+        /* Agent & Human Review UI */
+        .score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+        .score-box { background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center; }
+        .score-box .label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
+        .score-box .val { font-size: 14px; font-weight: 700; font-family: var(--font-mono); margin-top: 2px; }
+        .step-list { list-style: none; font-family: var(--font-mono); font-size: 11px; color: var(--text-main); background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+        .step-list li { margin-bottom: 4px; }
+        .step-list li:last-child { margin-bottom: 0; }
+        .pattern-card { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; background: #fafbfc; font-size: 12px; }
+        .pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 600; }
+        .pill-warn { background: #fff8c5; color: #9a6700; }
+        .pill-ok { background: #dafbe1; color: #1a7f37; }
+        .pill-info { background: #ddf4ff; color: #0969da; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <div class="header">
-        <h1>FoodTrust: Engineering Test Suite</h1>
-        <p>Endpoint: /predict | Model: MobileNetV2 (FoodTrust-model.pth) | Hardware: ESP32 IoT Node</p>
+    <div class="header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap;">
+        <div>
+            <h1>FoodTrust: Testing & Agent Review Suite</h1>
+            <p>Testing Side (Port 5000) | MobileNetV2 + Optical + Verdict Agent + Human Learning</p>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px;">
+            <span id="agent-header-badge" class="pill pill-info">🧠 Agent Loading...</span>
+            <button type="button" id="btn-open-qwen-cfg" style="background: #ffffff; border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer; font-weight: 500;">
+                ⚙️ Qwen3.5-9B Config
+            </button>
+        </div>
     </div>
 
     <!-- Input Panel -->
@@ -281,27 +303,157 @@
     <!-- Results Panel -->
     <div class="results-container" id="results-container">
         <div class="panel">
-            <div class="panel-header">Red Chilli Assessment Telemetry</div>
+            <div class="panel-header">
+                <span>Red Chilli Assessment Telemetry</span>
+                <span id="res-review-pill" class="pill pill-info">Screening</span>
+            </div>
             <div class="panel-body" style="padding: 0;">
                 <table>
                     <tbody>
-                        <tr><th>Sample Identification</th><td id="res-class">--</td></tr>
+                        <tr><th>Case ID</th><td id="res-case-id">--</td></tr>
+                        <tr><th>Agent Verdict</th><td id="res-class">--</td></tr>
                         <tr><th>Authenticity Result</th><td id="res-authenticity">--</td></tr>
                         <tr><th>Confidence Score</th><td id="res-conf">--</td></tr>
                         <tr><th>System Decision</th><td id="res-action">--</td></tr>
                         <tr><th>Analysis Details</th><td id="res-details" style="font-size: 11px;">--</td></tr>
                         <tr><th>Blockchain Hash</th><td id="res-hash" style="word-break: break-all;">--</td></tr>
                         <tr><th>Inference Latency</th><td id="res-time">--</td></tr>
-                        <tr><th>Image Resolution</th><td id="res-dim">--</td></tr>
                         <tr><th>Timestamp</th><td id="res-timestamp">--</td></tr>
                     </tbody>
                 </table>
+            </div>
+        </div>
+
+        <!-- Agent Reasoning & Model Breakdown -->
+        <div class="panel">
+            <div class="panel-header">
+                <span>🤖 Agent Calculation & Model Queries</span>
+                <span id="res-agent-backend" class="pill pill-info" style="font-size: 10px;">--</span>
+            </div>
+            <div class="panel-body">
+                <div class="score-grid">
+                    <div class="score-box"><div class="label">Optical R/G</div><div class="val" id="sc-opt">--</div></div>
+                    <div class="score-box"><div class="label">MobileNetV2</div><div class="val" id="sc-cnn">--</div></div>
+                    <div class="score-box"><div class="label">Memory Adj</div><div class="val" id="sc-mem">--</div></div>
+                    <div class="score-box"><div class="label">Verdict Score</div><div class="val" id="sc-tot">--</div></div>
+                </div>
+                <ul class="step-list" id="res-reasoning-steps">
+                    <li>Waiting for inference...</li>
+                </ul>
+                <div id="res-applied-patterns" style="margin-top: 8px; font-size: 11px; color: var(--text-muted);"></div>
+            </div>
+        </div>
+
+        <!-- Human Review System (Testing Side Closed-Loop Learning) -->
+        <div class="panel" id="human-review-panel">
+            <div class="panel-header">
+                <span>🧑‍⚖️ Human Review & Agent Feedback</span>
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: normal;">Teaches new patterns</span>
+            </div>
+            <div class="panel-body">
+                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+                    Agent predictions can occasionally be wrong on edge lighting or unusual backgrounds. Confirm or correct this verdict so the Main Deployment agent remembers this pattern.
+                </p>
+
+                <div id="review-action-buttons" style="display: flex; gap: 8px;">
+                    <button type="button" class="btn" id="btn-confirm-verdict" style="flex: 1; font-size: 13px;">
+                        ✅ Confirm Agent Correct
+                    </button>
+                    <button type="button" class="btn btn-danger" id="btn-open-correction" style="flex: 1; font-size: 13px;">
+                        ✏️ Agent Wrong — Correct
+                    </button>
+                </div>
+
+                <div id="correction-form" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
+                    <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Select True Ground-Truth Label:</label>
+                    <select id="human-true-label" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; font-size: 13px;">
+                        <option value="Authentic Red Chilli">Authentic Red Chilli</option>
+                        <option value="Adulterated Red Chilli">Adulterated Red Chilli</option>
+                        <option value="Not Red Chilli">Not Red Chilli (Other Spice/Substance)</option>
+                        <option value="Undefined Object (Not Red Chilli)">Undefined Object (Non-Food)</option>
+                    </select>
+
+                    <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">What pattern should the Agent remember for the future?</label>
+                    <input type="text" id="human-note-input" placeholder="e.g. Dim kitchen LED lowered R/G slightly, powder is actually pure" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
+
+                    <button type="button" class="btn" id="btn-submit-correction" style="background: #0969da;">
+                        💾 Save Correction & Teach New Pattern
+                    </button>
+                </div>
+
+                <div id="review-feedback-banner" style="display: none; margin-top: 10px; padding: 10px; border-radius: 6px; font-size: 12px;"></div>
             </div>
         </div>
         
         <button class="btn btn-secondary" onclick="resetUI()">Run New Test</button>
     </div>
 
+    <!-- Persistent Learned Patterns & Main Deployment Sync Panel -->
+    <div class="panel" id="knowledge-panel" style="margin-top: 16px;">
+        <div class="panel-header">
+            <span>📚 Learned Patterns (Testing → Main Deployment)</span>
+            <span id="sync-status-pill" class="pill pill-info">Checking...</span>
+        </div>
+        <div class="panel-body">
+            <div class="score-grid" style="grid-template-columns: repeat(3, 1fr);">
+                <div class="score-box"><div class="label">Human Reviews</div><div class="val" id="kb-total-reviews">0</div></div>
+                <div class="score-box"><div class="label">Agent Accuracy</div><div class="val" id="kb-agent-acc">--</div></div>
+                <div class="score-box"><div class="label">Learned Patterns</div><div class="val" id="kb-pattern-count">0</div></div>
+            </div>
+
+            <div id="kb-thresholds-line" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 10px;">
+                Active Boundary: Authentic R/G ≥ 2.70 | Gatekeeper Cutoff &gt; 0.40
+            </div>
+
+            <div id="learned-patterns-list" style="max-height: 220px; overflow-y: auto; margin-bottom: 12px;">
+                <p style="font-size: 12px; color: var(--text-muted);">No human corrections recorded yet. Test samples and submit reviews to teach new patterns.</p>
+            </div>
+
+            <button type="button" class="btn" id="btn-publish-deployment" style="background: #8250df;">
+                🚀 Publish Learned Patterns to Main Deployment
+            </button>
+            <div id="deploy-sync-msg" style="margin-top: 6px; font-size: 11px; color: var(--text-muted);">
+                Main Deployment Service reads published knowledge at <code>FoodTrust-deployed/deployment_knowledge/</code> (Port 5001).
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: Configure Qwen/Qwen3.5-9B Agent -->
+<div id="qwen-modal" class="modal-overlay">
+    <div class="modal-card">
+        <div class="modal-header">
+            <h3>🤖 Qwen/Qwen3.5-9B Agent Configuration</h3>
+            <button class="modal-close-btn" id="qwen-modal-close">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div style="background: #fff8c5; border: 1px solid #d4a72c; border-radius: 6px; padding: 10px; font-size: 12px; margin-bottom: 12px;">
+                <strong>Hardware Notice:</strong> <span id="qwen-hw-note">Checking host hardware...</span><br>
+                Loading <code>Qwen/Qwen3.5-9B</code> raw PyTorch weights (~19.3 GB FP16) locally requires a 24 GB GPU (or ~8 GB+ for 4-bit Ollama). On this CPU laptop, use <strong>HuggingFace Inference Router (with HF_TOKEN)</strong>, an external <strong>Ollama / GPU vLLM server</strong>, or the built-in fast <strong>Local Neuro-Symbolic Reasoner</strong>.
+            </div>
+
+            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Agent Backend Mode:</label>
+            <select id="cfg-backend" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
+                <option value="auto">Auto (Use Qwen3.5-9B if configured, else Local Agent)</option>
+                <option value="huggingface_api">HuggingFace Inference Router (Qwen/Qwen3.5-9B Cloud)</option>
+                <option value="ollama">Ollama Server (Local/LAN GPU running qwen3.5:9b)</option>
+                <option value="openai_compatible">Custom OpenAI/vLLM Endpoint (Main GPU Server)</option>
+                <option value="local_only">Local Neuro-Symbolic Agent Only (Zero Latency Offline)</option>
+            </select>
+
+            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Model ID:</label>
+            <input type="text" id="cfg-model-id" value="Qwen/Qwen3.5-9B" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
+
+            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">HuggingFace / API Token (stored locally in gitignored .agent_secret.json):</label>
+            <input type="password" id="cfg-api-token" placeholder="hf_... (leave blank to keep existing or use Ollama)" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
+
+            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Custom Endpoint URL (Optional — defaults to HF Router or localhost:11434):</label>
+            <input type="text" id="cfg-endpoint-url" placeholder="https://router.huggingface.co/v1/chat/completions" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px; font-size: 12px;">
+
+            <button type="button" class="btn" id="btn-save-qwen-cfg" style="background: #0969da;">Save Agent Configuration</button>
+        </div>
+    </div>
 </div>
 
 <!-- Modal: How to Connect ESP32 -->
@@ -404,6 +556,13 @@
     const modalCloseBtn = document.getElementById('modal-close-btn');
     const modalOkBtn = document.getElementById('modal-ok-btn');
 
+    const qwenModal = document.getElementById('qwen-modal');
+    const btnOpenQwenCfg = document.getElementById('btn-open-qwen-cfg');
+    const qwenModalClose = document.getElementById('qwen-modal-close');
+    const agentHeaderBadge = document.getElementById('agent-header-badge');
+
+    let latestPredictionData = null;
+
     // Telemetry Elements
     const btnReadEsp32 = document.getElementById('btn-read-esp32');
     const chkAutoSync = document.getElementById('chk-auto-sync-esp32');
@@ -419,8 +578,11 @@
     btnShowEspGuide.addEventListener('click', () => { espModal.style.display = 'flex'; });
     modalCloseBtn.addEventListener('click', () => { espModal.style.display = 'none'; });
     modalOkBtn.addEventListener('click', () => { espModal.style.display = 'none'; });
+    btnOpenQwenCfg.addEventListener('click', () => { qwenModal.style.display = 'flex'; });
+    qwenModalClose.addEventListener('click', () => { qwenModal.style.display = 'none'; });
     window.addEventListener('click', (e) => {
         if (e.target === espModal) espModal.style.display = 'none';
+        if (e.target === qwenModal) qwenModal.style.display = 'none';
     });
 
     function resetUI() {
@@ -606,6 +768,9 @@
             }
 
             // Populate Telemetry
+            latestPredictionData = data;
+            document.getElementById('res-case-id').innerText = data.case_id || '--';
+
             const classEl = document.getElementById('res-class');
             classEl.innerText = data.class;
             classEl.className = data.is_safe ? "text-success" : "text-danger";
@@ -614,7 +779,6 @@
             document.getElementById('res-conf').innerText = data.confidence.toFixed(1) + "%";
             document.getElementById('res-time').innerText = data.process_time_ms + " ms";
             document.getElementById('res-details').innerText = data.details || "--";
-            document.getElementById('res-dim').innerText = data.image_width + " x " + data.image_height;
             document.getElementById('res-timestamp').innerText = new Date().toLocaleTimeString();
             
             const actionEl = document.getElementById('res-action');
@@ -627,6 +791,51 @@
                 actionEl.className = "text-danger";
                 document.getElementById('res-hash').innerText = data.blockchain_hash || "BLOCKED";
             }
+
+            // Populate Agent Calculation & Reasoning
+            const ag = data.agent || {};
+            const brk = ag.score_breakdown || {};
+            document.getElementById('res-agent-backend').innerText = ag.backend || 'local_neuro_symbolic';
+            document.getElementById('sc-opt').innerText = (brk.optical_score ?? '--') + '%';
+            document.getElementById('sc-cnn').innerText = (brk.cnn_score ?? '--') + '%';
+            const memVal = brk.memory_adjustment ?? 0;
+            document.getElementById('sc-mem').innerText = (memVal >= 0 ? '+' : '') + memVal;
+            document.getElementById('sc-tot').innerText = (brk.combined_verdict_score ?? '--');
+
+            const pillEl = document.getElementById('res-review-pill');
+            if (ag.needs_human_review) {
+                pillEl.innerText = '⚠️ Needs Human Review';
+                pillEl.className = 'pill pill-warn';
+            } else {
+                pillEl.innerText = '✅ High Certainty (Review Optional)';
+                pillEl.className = 'pill pill-ok';
+            }
+
+            const stepsEl = document.getElementById('res-reasoning-steps');
+            stepsEl.innerHTML = '';
+            (ag.reasoning_steps || []).forEach(st => {
+                const li = document.createElement('li');
+                li.innerText = st;
+                stepsEl.appendChild(li);
+            });
+
+            const patDiv = document.getElementById('res-applied-patterns');
+            if (ag.applied_patterns && ag.applied_patterns.length > 0) {
+                patDiv.innerHTML = '<strong>Applied Human Patterns:</strong> ' + ag.applied_patterns.join(', ');
+            } else if (ag.fallback_note) {
+                patDiv.innerText = ag.fallback_note;
+            } else {
+                patDiv.innerText = '';
+            }
+
+            // Reset Human Review UI state for this new case
+            document.getElementById('review-action-buttons').style.display = 'flex';
+            document.getElementById('correction-form').style.display = 'none';
+            document.getElementById('human-note-input').value = '';
+            const fbBanner = document.getElementById('review-feedback-banner');
+            fbBanner.style.display = 'none';
+            document.getElementById('human-true-label').value =
+                data.class === 'Authentic Red Chilli' ? 'Adulterated Red Chilli' : 'Authentic Red Chilli';
         })
         .catch(err => {
             loading.style.display = 'none';
@@ -700,6 +909,183 @@
 
     // Initial passive poll
     fetchESP32Telemetry(false);
+
+    // --- 5. HUMAN REVIEW & PATTERN LEARNING ---
+    async function submitHumanReview(humanVerdict, humanNote) {
+        if (!latestPredictionData || !latestPredictionData.case_id) {
+            alert("No active test case to review.");
+            return;
+        }
+        try {
+            const res = await fetch('/review', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    case_id: latestPredictionData.case_id,
+                    human_verdict: humanVerdict,
+                    human_note: humanNote
+                })
+            });
+            const out = await res.json();
+            if (out.error) {
+                alert("Review error: " + out.error);
+                return;
+            }
+
+            document.getElementById('review-action-buttons').style.display = 'none';
+            document.getElementById('correction-form').style.display = 'none';
+            const fb = document.getElementById('review-feedback-banner');
+            fb.style.display = 'block';
+
+            if (out.was_agent_correct) {
+                fb.style.background = '#dafbe1';
+                fb.style.color = '#1a7f37';
+                fb.innerHTML = '<strong>✅ Confirmed!</strong> Agent judgment verified and added to experience memory.';
+            } else {
+                fb.style.background = '#ddf4ff';
+                fb.style.color = '#0969da';
+                const pat = out.learned_pattern || {};
+                fb.innerHTML = `<strong>🧠 New Pattern Learned (${pat.pattern_id || 'Updated'})!</strong><br>` +
+                    `${pat.trigger_condition || ''}<br>` +
+                    `<small>Click "Publish Learned Patterns to Main Deployment" below when ready to promote.</small>`;
+            }
+            refreshKnowledgeBase();
+        } catch (err) {
+            alert("Failed to save review: " + err.message);
+        }
+    }
+
+    document.getElementById('btn-confirm-verdict').addEventListener('click', () => {
+        if (latestPredictionData) {
+            submitHumanReview(latestPredictionData.class, "Confirmed accurate by human reviewer");
+        }
+    });
+
+    document.getElementById('btn-open-correction').addEventListener('click', () => {
+        document.getElementById('correction-form').style.display = 'block';
+    });
+
+    document.getElementById('btn-submit-correction').addEventListener('click', () => {
+        const trueLabel = document.getElementById('human-true-label').value;
+        const note = document.getElementById('human-note-input').value;
+        submitHumanReview(trueLabel, note);
+    });
+
+    // --- 6. KNOWLEDGE BASE & MAIN DEPLOYMENT SYNC ---
+    async function refreshKnowledgeBase() {
+        try {
+            const res = await fetch('/agent/knowledge');
+            const k = await res.json();
+            const stats = k.stats || {};
+            const th = k.thresholds || {};
+
+            document.getElementById('kb-total-reviews').innerText = stats.total_reviews ?? 0;
+            document.getElementById('kb-agent-acc').innerText =
+                stats.agent_accuracy_pct !== null && stats.agent_accuracy_pct !== undefined
+                    ? stats.agent_accuracy_pct + '%' : '--';
+            const patterns = k.learned_patterns || [];
+            document.getElementById('kb-pattern-count').innerText = patterns.length;
+
+            document.getElementById('kb-thresholds-line').innerText =
+                `Active Boundary: Authentic R/G >= ${th.rg_authentic_min} | Gatekeeper Cutoff > ${th.gk_reject_min} | Min Red >= ${th.min_red_channel}`;
+
+            const listEl = document.getElementById('learned-patterns-list');
+            if (patterns.length === 0) {
+                listEl.innerHTML = '<p style="font-size: 12px; color: var(--text-muted);">No human corrections recorded yet. Test samples and submit reviews to teach new patterns.</p>';
+            } else {
+                listEl.innerHTML = patterns.map(p => `
+                    <div class="pattern-card">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong>${p.pattern_id}: ${p.mistake_type}</strong>
+                            <button type="button" onclick="removePattern('${p.pattern_id}')" title="Delete pattern" style="background:none;border:none;color:#cf222e;cursor:pointer;font-weight:bold;">&times;</button>
+                        </div>
+                        <div style="color: var(--text-muted); font-size: 11px; margin-top: 2px;">${p.trigger_condition}</div>
+                        <div style="font-size: 11px; margin-top: 3px;"><em>Note:</em> ${p.human_note}</div>
+                    </div>
+                `).join('');
+            }
+
+            const syncPill = document.getElementById('sync-status-pill');
+            const syncInfo = k.deployment_sync || {};
+            if (syncInfo.has_unpublished_changes) {
+                syncPill.innerText = '⚠️ Unpublished Changes';
+                syncPill.className = 'pill pill-warn';
+            } else if (syncInfo.published_manifest) {
+                syncPill.innerText = '✅ Synced to Main';
+                syncPill.className = 'pill pill-ok';
+            } else {
+                syncPill.innerText = 'Not Yet Published';
+                syncPill.className = 'pill pill-info';
+            }
+        } catch (err) {
+            console.warn("Knowledge refresh failed:", err);
+        }
+    }
+
+    async function removePattern(patternId) {
+        if (!confirm(`Delete learned pattern ${patternId}?`)) return;
+        await fetch(`/agent/patterns/${patternId}`, { method: 'DELETE' });
+        refreshKnowledgeBase();
+    }
+
+    document.getElementById('btn-publish-deployment').addEventListener('click', async () => {
+        try {
+            const res = await fetch('/deploy/sync', { method: 'POST' });
+            const out = await res.json();
+            const m = out.manifest || {};
+            document.getElementById('deploy-sync-msg').innerHTML =
+                `<strong style="color:var(--success);">✅ Published to Main Deployment at ${m.published_at}!</strong> ` +
+                `(${m.learned_patterns_count} pattern(s), ${m.total_reviews} review(s) active on port 5001)`;
+            refreshKnowledgeBase();
+        } catch (err) {
+            alert("Publish failed: " + err.message);
+        }
+    });
+
+    // --- 7. QWEN/QWEN3.5-9B AGENT CONFIG ---
+    async function refreshAgentConfig() {
+        try {
+            const res = await fetch('/agent/config');
+            const cfg = await res.json();
+            document.getElementById('cfg-backend').value = cfg.backend || 'auto';
+            document.getElementById('cfg-model-id').value = cfg.model_id || 'Qwen/Qwen3.5-9B';
+            document.getElementById('cfg-endpoint-url').value = cfg.endpoint_url || '';
+            document.getElementById('qwen-hw-note').innerText =
+                (cfg.hardware_reality && cfg.hardware_reality.note) || 'CPU host';
+
+            if (cfg.resolved_mode && cfg.resolved_mode !== 'local_neuro_symbolic') {
+                agentHeaderBadge.innerText = '🟢 ' + cfg.resolved_mode;
+                agentHeaderBadge.className = 'pill pill-ok';
+            } else {
+                agentHeaderBadge.innerText = '🧠 Agent: Local Reasoner (Qwen3.5 Ready)';
+                agentHeaderBadge.className = 'pill pill-info';
+            }
+        } catch (err) {
+            console.warn("Agent config fetch error:", err);
+        }
+    }
+
+    document.getElementById('btn-save-qwen-cfg').addEventListener('click', async () => {
+        const body = {
+            backend: document.getElementById('cfg-backend').value,
+            model_id: document.getElementById('cfg-model-id').value,
+            endpoint_url: document.getElementById('cfg-endpoint-url').value,
+        };
+        const tok = document.getElementById('cfg-api-token').value.trim();
+        if (tok) body.api_token = tok;
+
+        await fetch('/agent/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        document.getElementById('cfg-api-token').value = '';
+        qwenModal.style.display = 'none';
+        refreshAgentConfig();
+    });
+
+    refreshKnowledgeBase();
+    refreshAgentConfig();
 
 </script>
 

@@ -9,3 +9,5 @@ __pycache__/
 venv/
 env/
 .env
+.agent_secret.json
+agent_memory/pending_cases.json

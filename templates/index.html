@@ -55,6 +55,21 @@
             align-items: center;
         }
         .panel-body { padding: 16px; }
+        details.panel-dropdown > summary.panel-header {
+            list-style: none;
+            cursor: pointer;
+            user-select: none;
+        }
+        details.panel-dropdown > summary.panel-header::-webkit-details-marker { display: none; }
+        details.panel-dropdown:not([open]) > summary.panel-header { border-bottom: none; }
+        details.panel-dropdown > summary.panel-header:hover { background-color: #eef1f4; }
+        .panel-chevron {
+            display: inline-block;
+            font-size: 11px;
+            color: var(--text-muted);
+            transition: transform 0.15s ease;
+        }
+        details.panel-dropdown:not([open]) .panel-chevron { transform: rotate(-90deg); }
 
         /* Buttons */
         .btn {
@@ -399,11 +414,14 @@
     </div>
 
     <!-- ESP32 Sensor Dataset Builder (train_sensor.py CSV Format) -->
-    <div class="panel" id="sensor-dataset-panel" style="margin-top: 16px;">
-        <div class="panel-header">
-            <span>📊 ESP32 Timed Average Dataset Builder (sensor_data.csv)</span>
+    <details class="panel panel-dropdown" id="sensor-dataset-panel" style="margin-top: 16px;">
+        <summary class="panel-header">
+            <span style="display: inline-flex; align-items: center; gap: 6px;">
+                <span class="panel-chevron" aria-hidden="true">&#9662;</span>
+                <span>📊 ESP32 Timed Average Dataset Builder (sensor_data.csv)</span>
+            </span>
             <span id="sd-count-pill" class="pill pill-info">0 Rows Saved</span>
-        </div>
+        </summary>
         <div class="panel-body">
             <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
                 Takes <strong>N readings</strong> with a <strong>30s gap</strong> across all 4 sensors (no image required), computes the exact average, and saves <strong>1 row</strong> per ground-truth adulteration level (<code>0%</code> to <code>100%</code> in <code>10%</code> steps).
@@ -511,7 +529,7 @@
                 </table>
             </div>
         </div>
-    </div>
+    </details>
 
     <!-- Persistent Learned Patterns & Main Deployment Sync Panel -->
     <div class="panel" id="knowledge-panel" style="margin-top: 16px;">
@@ -1296,7 +1314,9 @@
     sdGapInput.addEventListener('input', updateSdLabels);
 
     document.getElementById('btn-jump-dataset').addEventListener('click', () => {
-        document.getElementById('sensor-dataset-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const sdPanel = document.getElementById('sensor-dataset-panel');
+        sdPanel.open = true;
+        sdPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     chkSdManual.addEventListener('change', () => {

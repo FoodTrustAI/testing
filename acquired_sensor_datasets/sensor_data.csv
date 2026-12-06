@@ -1,0 +1,1 @@
+sample_id,timestamp,food_type,adulteration_pct,label,target_class,graded_label,temperature,humidity,gas,light,gas_baseline,delta_gas,readings_averaged,interval_seconds,sensor_source,note

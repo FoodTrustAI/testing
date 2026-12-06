@@ -1,4 +1,5 @@
 import base64
+import csv
 import hashlib
 import io
 import json
@@ -276,19 +277,45 @@ class SpicePerceptionTools:
             "summary": f"Temp={temp}C, Hum={hum}%, Gas={gas} ADC, Light={light} lux",
         }
 
-        if self.sensor_model is not None and self.fusion_model is not None:
+        if self.sensor_model is not None:
             try:
                 s_input = [[temp, hum, gas, light]]
                 s_probs = self.sensor_model.predict_proba(s_input)[0]
-                combined = [list(raw_v_probs) + s_probs.tolist()]
-                pred = str(self.fusion_model.predict(combined)[0])
-                conf = float(np.max(self.fusion_model.predict_proba(combined)))
-                payload["fusion_used"] = True
-                payload["fusion_prediction"] = pred
-                payload["fusion_confidence"] = round(conf, 4)
-                payload["sensor_adjustment"] = round((conf * 18.0) if "Authentic" in pred else -(conf * 18.0), 2)
-                payload["summary"] += f" | Fusion={pred} ({conf*100:.1f}%)"
-                return payload
+                s_classes = [str(c) for c in getattr(self.sensor_model, "classes_", [])]
+
+                if self.fusion_model is not None:
+                    if isinstance(self.fusion_model, dict) and "model" in self.fusion_model:
+                        est = self.fusion_model["model"]
+                        v_classes = list(self.fusion_model.get("vision_classes") or [])
+                        f_s_classes = list(self.fusion_model.get("sensor_classes") or s_classes)
+                        feat_cols = list(self.fusion_model.get("feature_columns") or [])
+                        row_map = {f"vision_prob_{c}": float(raw_v_probs[i]) for i, c in enumerate(v_classes) if i < len(raw_v_probs)}
+                        for i, c in enumerate(f_s_classes):
+                            if i < len(s_probs):
+                                row_map[f"sensor_prob_{c}"] = float(s_probs[i])
+                        combined = [[row_map.get(col, 0.0) for col in feat_cols]] if feat_cols else [list(raw_v_probs) + s_probs.tolist()]
+                    else:
+                        est = self.fusion_model
+                        combined = [list(raw_v_probs) + s_probs.tolist()]
+                    pred = str(est.predict(combined)[0])
+                    conf = float(np.max(est.predict_proba(combined)))
+                    payload["fusion_used"] = True
+                    payload["fusion_prediction"] = pred
+                    payload["fusion_confidence"] = round(conf, 4)
+                    payload["sensor_adjustment"] = round((conf * 18.0) if "authentic" in pred.lower() else -(conf * 18.0), 2)
+                    payload["summary"] += f" | Fusion={pred} ({conf*100:.1f}%)"
+                    return payload
+
+                if len(s_probs) > 0:
+                    top_idx = int(np.argmax(s_probs))
+                    conf = float(s_probs[top_idx])
+                    pred = s_classes[top_idx] if top_idx < len(s_classes) else ("Authentic" if conf >= 0.5 else "Adulterated")
+                    payload["sensor_model_used"] = True
+                    payload["sensor_prediction"] = pred
+                    payload["sensor_confidence"] = round(conf, 4)
+                    payload["sensor_adjustment"] = round((conf * 14.0) if "authentic" in pred.lower() else -(conf * 14.0), 2)
+                    payload["summary"] += f" | SensorML={pred} ({conf*100:.1f}%)"
+                    return payload
             except Exception as exc:
                 payload["fusion_error"] = str(exc)
 
@@ -642,6 +669,178 @@ class PatternKnowledgeBase:
         if removed > 0:
             self._save()
         return removed > 0
+
+
+SENSOR_DATASET_COLUMNS = [
+    "sample_id",
+    "timestamp",
+    "food_type",
+    "adulteration_pct",
+    "label",
+    "target_class",
+    "graded_label",
+    "temperature",
+    "humidity",
+    "gas",
+    "light",
+    "gas_baseline",
+    "delta_gas",
+    "readings_averaged",
+    "interval_seconds",
+    "sensor_source",
+    "note",
+]
+
+
+class SensorDatasetStore:
+    """
+    Stores averaged ESP32/telemetry sensor rows for graded adulteration (0%-100% in 10% steps)
+    compatible with FoodTrust-model/model_trainer/train_sensor.py and severity modeling.
+    """
+
+    def __init__(self, storage_dir):
+        self.storage_dir = storage_dir
+        self.csv_path = os.path.join(storage_dir, "sensor_data.csv")
+        os.makedirs(storage_dir, exist_ok=True)
+        self._ensure_csv()
+
+    def _ensure_csv(self):
+        if not os.path.exists(self.csv_path) or os.path.getsize(self.csv_path) == 0:
+            self._write_rows([])
+            return
+        try:
+            with open(self.csv_path, "r", encoding="utf-8", newline="") as f:
+                r = csv.reader(f)
+                header = next(r, [])
+                has_data = next(r, None) is not None
+            if not has_data and header != SENSOR_DATASET_COLUMNS:
+                self._write_rows([])
+        except Exception:
+            pass
+
+    def _read_rows(self):
+        if not os.path.exists(self.csv_path):
+            return []
+        try:
+            with open(self.csv_path, "r", encoding="utf-8", newline="") as f:
+                return list(csv.DictReader(f))
+        except Exception:
+            return []
+
+    def _write_rows(self, rows):
+        os.makedirs(self.storage_dir, exist_ok=True)
+        tmp = self.csv_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=SENSOR_DATASET_COLUMNS)
+            writer.writeheader()
+            for r in rows:
+                writer.writerow({k: r.get(k, "") for k in SENSOR_DATASET_COLUMNS})
+        os.replace(tmp, self.csv_path)
+
+    @staticmethod
+    def _clean_food_type(food_type):
+        raw = str(food_type or "Red_Chilli").strip().replace(" ", "_")
+        cleaned = "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in raw).strip("_")
+        return cleaned or "Red_Chilli"
+
+    @staticmethod
+    def _resolve_pct_and_label(item):
+        if item.get("adulteration_pct") is not None and str(item.get("adulteration_pct")).strip() != "":
+            pct = int(round(_clamp(float(item["adulteration_pct"]), 0.0, 100.0)))
+            lbl = "Authentic" if pct == 0 else "Adulterated"
+            return pct, lbl
+        low = str(item.get("label") or "").strip().lower()
+        if low.startswith("adul"):
+            return 100, "Adulterated"
+        if low.startswith("auth"):
+            return 0, "Authentic"
+        raise ValueError(f"Provide valid adulteration_pct (0-100) or label, got '{item.get('label')}'")
+
+    def summary(self, limit=12):
+        rows = self._read_rows()
+        stats_by_class = {}
+        stats_by_grade = {}
+        for r in rows:
+            cls = r.get("target_class") or f"{r.get('food_type', '')}_{r.get('label', '')}"
+            grade = r.get("graded_label") or cls
+            stats_by_class[cls] = stats_by_class.get(cls, 0) + 1
+            stats_by_grade[grade] = stats_by_grade.get(grade, 0) + 1
+        return {
+            "count": len(rows),
+            "csv_path": self.csv_path,
+            "stats_by_class": stats_by_class,
+            "stats_by_grade": stats_by_grade,
+            "recent_rows": list(reversed(rows[-limit:])),
+        }
+
+    def append_rows(self, items):
+        if not items:
+            raise ValueError("No sensor readings provided.")
+        rows = self._read_rows()
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        added = []
+        for idx, item in enumerate(items, start=1):
+            food_type = self._clean_food_type(item.get("food_type"))
+            pct, label = self._resolve_pct_and_label(item)
+            target_class = f"{food_type}_{label}"
+            graded_label = f"{food_type}_{pct}pct"
+
+            raw_readings = item.get("readings")
+            if isinstance(raw_readings, list) and len(raw_readings) > 0:
+                n = len(raw_readings)
+                temp = round(sum(float(r["temperature"]) for r in raw_readings) / n, 2)
+                hum = round(sum(float(r["humidity"]) for r in raw_readings) / n, 2)
+                gas = round(sum(float(r["gas"]) for r in raw_readings) / n, 2)
+                light = round(sum(float(r["light"]) for r in raw_readings) / n, 2)
+                readings_count = n
+            else:
+                temp = round(float(item["temperature"]), 2)
+                hum = round(float(item["humidity"]), 2)
+                gas = round(float(item["gas"]), 2)
+                light = round(float(item["light"]), 2)
+                readings_count = max(1, int(item.get("readings_averaged") or 1))
+
+            interval_sec = max(0, int(item.get("interval_seconds") or 0))
+            gas_base = round(float(item.get("gas_baseline") or 0.0), 2)
+            delta_gas = round(gas - gas_base, 2) if gas_base > 0 else 0.0
+
+            sid = f"{food_type[:3].upper()}_{pct:03d}P_{stamp}_{len(rows) + idx:03d}"
+            entry = {
+                "sample_id": sid,
+                "timestamp": utc_now_iso(),
+                "food_type": food_type,
+                "adulteration_pct": pct,
+                "label": label,
+                "target_class": target_class,
+                "graded_label": graded_label,
+                "temperature": temp,
+                "humidity": hum,
+                "gas": gas,
+                "light": light,
+                "gas_baseline": gas_base,
+                "delta_gas": delta_gas,
+                "readings_averaged": readings_count,
+                "interval_seconds": interval_sec,
+                "sensor_source": str(item.get("sensor_source") or "ESP32 / UI").strip()[:60],
+                "note": str(item.get("note") or "").strip()[:140],
+            }
+            rows.append(entry)
+            added.append(entry)
+
+        self._write_rows(rows)
+        return {"added_count": len(added), "added": added, **self.summary()}
+
+    def undo_last(self):
+        rows = self._read_rows()
+        if not rows:
+            return {"removed": None, **self.summary()}
+        removed = rows.pop()
+        self._write_rows(rows)
+        return {"removed": removed, **self.summary()}
+
+    def clear(self):
+        self._write_rows([])
+        return {"cleared": True, **self.summary()}
 
 
 class Qwen35AgentClient:

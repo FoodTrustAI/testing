@@ -15,7 +15,7 @@ class ESP32SensorReader:
     reads live JSON telemetry from physical hardware.
     Returns explicit disconnected status when hardware is not present.
     """
-    def __init__(self, baud_rate=115200, timeout=1.0):
+    def __init__(self, baud_rate=115200, timeout=1.8):
         self.baud_rate = baud_rate
         self.timeout = timeout
         self.ser = None
@@ -30,8 +30,8 @@ class ESP32SensorReader:
         for p in ports:
             desc = p.description.upper()
             hwid = p.hwid.upper()
-            # Match common USB-to-UART bridge chips used on ESP32 development boards
-            if any(k in desc or k in hwid for k in ["CP210", "CH340", "USB-SERIAL", "FTDI", "ESP32", "UART"]):
+            # Match common USB-to-UART bridge chips used on ESP32 & Arduino boards
+            if any(k in desc or k in hwid for k in ["CP210", "CH340", "USB-SERIAL", "FTDI", "ESP32", "ARDUINO", "UART"]):
                 return p.device
                 
         # If any other COM port exists and is not standard PC COM1
@@ -69,11 +69,14 @@ class ESP32SensorReader:
         """
         if self.connect():
             try:
-                # Read up to 5 lines to catch a valid JSON telemetry packet
+                # Flush stale queued lines from 30s intervals so we always read a fresh live packet
+                self.ser.reset_input_buffer()
                 for _ in range(5):
                     raw_line = self.ser.readline().decode('utf-8', errors='ignore').strip()
                     if raw_line.startswith('{') and raw_line.endswith('}'):
                         data = json.loads(raw_line)
+                        if "temp" not in data and "gas" not in data:
+                            continue
                         return {
                             "temp": round(float(data.get("temp")), 1) if data.get("temp") is not None else None,
                             "hum": round(float(data.get("hum")), 1) if data.get("hum") is not None else None,

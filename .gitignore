@@ -1,5 +1,6 @@
 # Ignore PyTorch model weights because they are too heavy for GitHub (over 100MB limit usually)
 model/*.pth
+model/*.joblib
 
 # Python specific ignores
 __pycache__/

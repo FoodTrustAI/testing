@@ -6,7 +6,7 @@ from collections import OrderedDict
 import joblib
 import torch
 import torch.nn as nn
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, make_response, request
 from PIL import Image
 from torchvision import models, transforms
 
@@ -15,6 +15,7 @@ from verdict_agent import (
     FoodTrustVerdictAgent,
     PatternKnowledgeBase,
     Qwen35AgentClient,
+    SensorDatasetStore,
     SpicePerceptionTools,
 )
 
@@ -59,11 +60,24 @@ else:
 
 sensor_model = None
 fusion_model = None
-try:
-    sensor_model = joblib.load(os.path.join(BASE_DIR, "model", "sensor_model.joblib"))
-    fusion_model = joblib.load(os.path.join(BASE_DIR, "model", "fusion_model.joblib"))
-    print("[FoodTrust] Sensor and Fusion models loaded.")
-except Exception:
+sensor_model_path = os.path.join(BASE_DIR, "model", "sensor_model.joblib")
+fusion_model_path = os.path.join(BASE_DIR, "model", "fusion_model.joblib")
+
+if os.path.exists(sensor_model_path):
+    try:
+        sensor_model = joblib.load(sensor_model_path)
+        print("[FoodTrust] Sensor model loaded.")
+    except Exception as e:
+        print(f"[FoodTrust] Warning: Could not load sensor_model.joblib: {e}")
+
+if os.path.exists(fusion_model_path):
+    try:
+        fusion_model = joblib.load(fusion_model_path)
+        print("[FoodTrust] Fusion model loaded.")
+    except Exception as e:
+        print(f"[FoodTrust] Warning: Could not load fusion_model.joblib: {e}")
+
+if sensor_model is None and fusion_model is None:
     print("[FoodTrust] Sensor/Fusion models not found. Running in Vision + Agent mode.")
 
 try:
@@ -122,6 +136,7 @@ def _build_verdict_agent():
 
 
 verdict_agent = _build_verdict_agent()
+sensor_dataset = SensorDatasetStore(os.path.join(BASE_DIR, "acquired_sensor_datasets"))
 
 
 def _load_pending_cases():
@@ -166,6 +181,55 @@ def get_sensor_live():
         "message": "ESP32 Reader not initialized",
         "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
     })
+
+
+@app.route("/sensor/release", methods=["POST"])
+def release_sensor_port():
+    """Closes open serial connection so Web Serial or Arduino Serial Monitor can use the COM port."""
+    if esp32_sensor_reader:
+        esp32_sensor_reader.close()
+    return jsonify({"released": True})
+
+
+@app.route("/sensor/dataset", methods=["GET", "DELETE"])
+def api_sensor_dataset():
+    if request.method == "DELETE":
+        return jsonify(sensor_dataset.clear())
+    return jsonify(sensor_dataset.summary())
+
+
+@app.route("/sensor/dataset/add", methods=["POST"])
+def api_sensor_dataset_add():
+    data = request.get_json(silent=True) or {}
+    items = data.get("rows")
+    if not isinstance(items, list) or not items:
+        has_single = "temperature" in data and "gas" in data
+        has_readings = isinstance(data.get("readings"), list) and len(data.get("readings")) > 0
+        if has_single or has_readings:
+            items = [data]
+        else:
+            return jsonify({"error": "Provide sensor readings (temperature, humidity, gas, light) or readings[] array."}), 400
+    try:
+        return jsonify(sensor_dataset.append_rows(items))
+    except (ValueError, TypeError, KeyError) as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/sensor/dataset/undo", methods=["POST"])
+def api_sensor_dataset_undo():
+    return jsonify(sensor_dataset.undo_last())
+
+
+@app.route("/sensor/dataset/download", methods=["GET"])
+def api_sensor_dataset_download():
+    sensor_dataset._ensure_csv()
+    with open(sensor_dataset.csv_path, "r", encoding="utf-8") as f:
+        csv_body = f.read()
+    resp = make_response(csv_body)
+    resp.headers["Content-Type"] = "text/csv; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="sensor_data.csv"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/predict", methods=["POST"])

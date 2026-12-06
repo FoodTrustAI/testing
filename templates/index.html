@@ -232,13 +232,23 @@
                     <input type="number" step="0.1" id="sensor-light" placeholder="Light (lux)" readonly style="width: 25%; padding: 8px; background: #f6f8fa; color: #000000; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px;">
                 </div>
 
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                    <button type="button" id="btn-read-esp32" style="flex: 1; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #0969da; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <button type="button" id="btn-read-esp32" style="flex: 1; min-width: 150px; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #0969da; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
                         ⚡ Read ESP32 Sensor
+                    </button>
+                    <button type="button" id="btn-sd-webserial" style="padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #f6f8fa; color: #24292f; border: 1px solid #d0d7de;">
+                        🔌 Browser USB
+                    </button>
+                    <button type="button" id="btn-jump-dataset" style="padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: 4px; background: #dafbe1; color: #1a7f37; border: 1px solid #aceebb;">
+                        📊 Sensor Dataset &darr;
                     </button>
                     <label style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none;">
                         <input type="checkbox" id="chk-auto-sync-esp32" style="cursor: pointer;">
                         Live Stream (2s)
+                    </label>
+                    <label style="font-size: 11px; color: var(--text-muted); display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none;">
+                        <input type="checkbox" id="chk-sd-manual" style="cursor: pointer;">
+                        Manual Input
                     </label>
                 </div>
                 <div id="esp32-source-info" style="margin-top: 6px; font-size: 11px; color: #57606a; font-family: var(--font-mono);">
@@ -386,6 +396,121 @@
         </div>
         
         <button class="btn btn-secondary" onclick="resetUI()">Run New Test</button>
+    </div>
+
+    <!-- ESP32 Sensor Dataset Builder (train_sensor.py CSV Format) -->
+    <div class="panel" id="sensor-dataset-panel" style="margin-top: 16px;">
+        <div class="panel-header">
+            <span>📊 ESP32 Timed Average Dataset Builder (sensor_data.csv)</span>
+            <span id="sd-count-pill" class="pill pill-info">0 Rows Saved</span>
+        </div>
+        <div class="panel-body">
+            <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+                Takes <strong>N readings</strong> with a <strong>30s gap</strong> across all 4 sensors (no image required), computes the exact average, and saves <strong>1 row</strong> per ground-truth adulteration level (<code>0%</code> to <code>100%</code> in <code>10%</code> steps).
+            </p>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; margin-bottom: 8px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px;">Food Type</label>
+                    <select id="sd-food" style="width: 100%; padding: 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px;">
+                        <option value="Red_Chilli">Red Chilli</option>
+                        <option value="Turmeric">Turmeric</option>
+                        <option value="Black_Pepper">Black Pepper</option>
+                        <option value="Cumin">Cumin</option>
+                        <option value="Coriander">Coriander</option>
+                        <option value="__other__">Other Food...</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px;">Adulteration % (Ground Truth)</label>
+                    <select id="sd-pct" style="width: 100%; padding: 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px;">
+                        <option value="0">0% Adulterated (Pure / Authentic)</option>
+                        <option value="10">10% Adulterated</option>
+                        <option value="20">20% Adulterated</option>
+                        <option value="30">30% Adulterated</option>
+                        <option value="40">40% Adulterated</option>
+                        <option value="50">50% Adulterated</option>
+                        <option value="60">60% Adulterated</option>
+                        <option value="70">70% Adulterated</option>
+                        <option value="80">80% Adulterated</option>
+                        <option value="90">90% Adulterated</option>
+                        <option value="100">100% Adulterated</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px;">Readings to Average</label>
+                    <input type="number" id="sd-readings" value="5" min="1" max="30" style="width: 100%; padding: 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px;">Gap Between Readings (sec)</label>
+                    <input type="number" id="sd-gap" value="30" min="0" max="300" style="width: 100%; padding: 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px;">
+                </div>
+            </div>
+
+            <div id="sd-custom-food-wrap" style="display: none; margin-bottom: 8px;">
+                <label style="display: block; font-size: 11px; font-weight: 600; margin-bottom: 3px;">Custom Food Name (e.g. Garam_Masala)</label>
+                <input type="text" id="sd-custom-food" placeholder="e.g. Garam_Masala" style="width: 100%; padding: 7px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px;">
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px;">
+                <button type="button" id="btn-sd-baseline" class="btn btn-secondary btn-small" style="width: auto;">🎯 Set Clean-Air Baseline</button>
+                <span id="sd-baseline-badge" class="pill pill-info" style="font-family: var(--font-mono);">Air Base: 0 ADC</span>
+                <span id="sd-target-preview" class="pill pill-ok" style="font-family: var(--font-mono);">Target: Red_Chilli_0pct (Authentic)</span>
+            </div>
+
+            <input type="text" id="sd-note" placeholder="Optional sample note (e.g. cup sealed 30s intervals, brick dust mix)" style="width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
+
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                <button type="button" class="btn" id="btn-sd-record" style="flex: 2; min-width: 190px;">
+                    ▶ Start 5&times;30s Timed Average Capture
+                </button>
+                <button type="button" class="btn btn-secondary" id="btn-sd-buf-add" style="flex: 1; min-width: 145px;">
+                    ➕ Buffer Reading (<span id="sd-buf-count">0/5</span>)
+                </button>
+            </div>
+
+            <!-- Live Timed / Buffered Session Monitor -->
+            <div id="sd-session-box" style="display: none; margin-bottom: 10px; padding: 10px; border: 1px solid #0969da; border-radius: 6px; background: #ddf4ff;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+                    <strong id="sd-session-status" style="font-size: 12px; color: #0969da;">Capturing 0 / 5...</strong>
+                    <button type="button" id="btn-sd-cancel" class="btn btn-danger btn-small" style="width: auto;">⏹ Cancel</button>
+                </div>
+                <div id="sd-session-avg" style="font-family: var(--font-mono); font-size: 11px; color: var(--text-main); margin-bottom: 6px;">Running Avg: --</div>
+                <div id="sd-session-log" style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); max-height: 110px; overflow-y: auto;"></div>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <button type="button" class="btn btn-secondary btn-small" id="btn-sd-undo" style="flex: 1;" disabled>↩️ Undo Last</button>
+                <a href="/sensor/dataset/download" download="sensor_data.csv" class="btn btn-secondary btn-small" id="btn-sd-download" style="flex: 1; text-align: center;">⬇️ Download CSV</a>
+                <button type="button" class="btn btn-secondary btn-small" id="btn-sd-clear" style="flex: 1; color: #cf222e;" disabled>🗑️ Clear CSV</button>
+            </div>
+
+            <div id="sd-feedback" style="display: none; margin-top: 10px; padding: 8px 10px; border-radius: 6px; font-size: 12px;"></div>
+            <div id="sd-class-chips" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;"></div>
+
+            <div style="overflow-x: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 6px;">
+                <table style="margin-bottom: 0; font-size: 11px;">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Grade (%)</th>
+                            <th>Avg N</th>
+                            <th>Temp</th>
+                            <th>Hum</th>
+                            <th>Gas</th>
+                            <th>Light</th>
+                            <th>&Delta;Gas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sd-tbody">
+                        <tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No sensor rows recorded yet.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 
     <!-- Persistent Learned Patterns & Main Deployment Sync Panel -->
@@ -873,23 +998,30 @@
                 esp32Badge.style.color = '#9a6700';
                 esp32SourceInfo.innerText = data.message || 'Connected to port, waiting for sensor packet...';
             } else {
-                // Hardware disconnected - DO NOT show fake data
-                document.getElementById('sensor-temp').value = '';
-                document.getElementById('sensor-hum').value = '';
-                document.getElementById('sensor-gas').value = '';
-                document.getElementById('sensor-light').value = '';
+                // Hardware disconnected - DO NOT show fake data unless user unlocked Manual Input
+                const manualOn = document.getElementById('chk-sd-manual') && document.getElementById('chk-sd-manual').checked;
+                if (!manualOn) {
+                    document.getElementById('sensor-temp').value = '';
+                    document.getElementById('sensor-hum').value = '';
+                    document.getElementById('sensor-gas').value = '';
+                    document.getElementById('sensor-light').value = '';
+                }
 
-                esp32Badge.innerText = '❌ ESP32 Disconnected';
-                esp32Badge.style.background = '#ffebe9';
-                esp32Badge.style.color = '#cf222e';
-                esp32SourceInfo.innerText = 'ESP32 not detected. Connect via USB or click "How to Connect" for guide.';
+                esp32Badge.innerText = manualOn ? '✏️ Manual Sensor Mode' : '❌ ESP32 Disconnected';
+                esp32Badge.style.background = manualOn ? '#ddf4ff' : '#ffebe9';
+                esp32Badge.style.color = manualOn ? '#0969da' : '#cf222e';
+                esp32SourceInfo.innerText = manualOn
+                    ? 'Manual entry enabled in Temp / Hum / Gas / Light fields.'
+                    : 'ESP32 not detected on Python COM port. Plug via USB or use Browser USB / Manual Input.';
 
                 if (isManualTrigger) {
                     alert("No ESP32 detected on USB ports.\n\nPlease:\n1. Plug your ESP32 into a USB port on this computer.\n2. Click 'How to Connect' to view the wiring diagram and upload guide.");
                 }
             }
+            return data;
         } catch (err) {
             esp32SourceInfo.innerText = 'Error checking ESP32: ' + err.message;
+            return null;
         }
     }
 
@@ -1084,8 +1216,435 @@
         refreshAgentConfig();
     });
 
+    // --- 8. ESP32 SENSOR DATASET BUILDER (0%-100% Graded + Timed N-Reading Averaging) ---
+    let sdBaselineAdc = 0;
+    let sdWebSerialPort = null;
+    let sdWebSerialReader = null;
+    let sdWebSerialActive = false;
+    let sdLatestSerialPkt = null;
+    let sdBusy = false;
+    let sdCancelFlag = false;
+    let sdManualBuffer = [];
+
+    const sdFoodSel = document.getElementById('sd-food');
+    const sdCustomWrap = document.getElementById('sd-custom-food-wrap');
+    const sdCustomFood = document.getElementById('sd-custom-food');
+    const sdPctSel = document.getElementById('sd-pct');
+    const sdReadingsInput = document.getElementById('sd-readings');
+    const sdGapInput = document.getElementById('sd-gap');
+    const sdTargetBadge = document.getElementById('sd-target-preview');
+    const sdBaselineBadge = document.getElementById('sd-baseline-badge');
+    const sdFeedback = document.getElementById('sd-feedback');
+    const sdSessionBox = document.getElementById('sd-session-box');
+    const sdSessionStatus = document.getElementById('sd-session-status');
+    const sdSessionAvg = document.getElementById('sd-session-avg');
+    const sdSessionLog = document.getElementById('sd-session-log');
+    const sdBufCountEl = document.getElementById('sd-buf-count');
+    const btnSdRecord = document.getElementById('btn-sd-record');
+    const btnSdBufAdd = document.getElementById('btn-sd-buf-add');
+    const btnSdCancel = document.getElementById('btn-sd-cancel');
+    const chkSdManual = document.getElementById('chk-sd-manual');
+    const btnSdWebSerial = document.getElementById('btn-sd-webserial');
+    const sensorFieldIds = ['sensor-temp', 'sensor-hum', 'sensor-gas', 'sensor-light'];
+
+    function setSdFeedback(msg, isWarn) {
+        sdFeedback.style.display = 'block';
+        sdFeedback.style.background = isWarn ? '#ffebe9' : '#dafbe1';
+        sdFeedback.style.color = isWarn ? '#cf222e' : '#1a7f37';
+        sdFeedback.innerHTML = msg;
+    }
+
+    function resolvedSdConfig() {
+        let food = sdFoodSel.value;
+        if (food === '__other__') {
+            food = (sdCustomFood.value || '').trim().replace(/\s+/g, '_') || 'Custom_Food';
+        }
+        const pct = Math.max(0, Math.min(100, Number(sdPctSel.value || 0)));
+        const lbl = pct === 0 ? 'Authentic' : 'Adulterated';
+        const readingsN = Math.max(1, Math.min(30, parseInt(sdReadingsInput.value || '5', 10) || 5));
+        const gapSec = Math.max(0, Math.min(300, parseInt(sdGapInput.value || '30', 10) || 0));
+        return {
+            food_type: food,
+            adulteration_pct: pct,
+            label: lbl,
+            target_class: `${food}_${lbl}`,
+            graded_label: `${food}_${pct}pct`,
+            readingsN,
+            gapSec,
+        };
+    }
+
+    function updateSdLabels() {
+        const cfg = resolvedSdConfig();
+        sdTargetBadge.innerText = `Target: ${cfg.graded_label} (${cfg.label})`;
+        sdTargetBadge.className = cfg.adulteration_pct === 0 ? 'pill pill-ok' : 'pill pill-warn';
+        if (!sdBusy) {
+            btnSdRecord.innerText = cfg.readingsN > 1
+                ? `▶ Start ${cfg.readingsN}×${cfg.gapSec}s Timed Average Capture`
+                : '➕ Save 1 Sample to sensor_data.csv';
+        }
+        sdBufCountEl.innerText = `${sdManualBuffer.length}/${cfg.readingsN}`;
+    }
+
+    sdFoodSel.addEventListener('change', () => {
+        sdCustomWrap.style.display = sdFoodSel.value === '__other__' ? 'block' : 'none';
+        updateSdLabels();
+    });
+    sdCustomFood.addEventListener('input', updateSdLabels);
+    sdPctSel.addEventListener('change', updateSdLabels);
+    sdReadingsInput.addEventListener('input', updateSdLabels);
+    sdGapInput.addEventListener('input', updateSdLabels);
+
+    document.getElementById('btn-jump-dataset').addEventListener('click', () => {
+        document.getElementById('sensor-dataset-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    chkSdManual.addEventListener('change', () => {
+        const allow = chkSdManual.checked;
+        sensorFieldIds.forEach(id => {
+            const el = document.getElementById(id);
+            el.readOnly = !allow;
+            el.style.background = allow ? '#ffffff' : '#f6f8fa';
+        });
+        if (allow) {
+            esp32Badge.innerText = '✏️ Manual Sensor Mode';
+            esp32Badge.style.background = '#ddf4ff';
+            esp32Badge.style.color = '#0969da';
+            esp32SourceInfo.innerText = 'Manual entry enabled in Temp / Hum / Gas / Light fields.';
+        } else {
+            fetchESP32Telemetry(false);
+        }
+    });
+
+    async function stopSdWebSerial() {
+        sdWebSerialActive = false;
+        try { if (sdWebSerialReader) await sdWebSerialReader.cancel(); } catch (e) {}
+        try { if (sdWebSerialReader) sdWebSerialReader.releaseLock(); } catch (e) {}
+        sdWebSerialReader = null;
+        try { if (sdWebSerialPort) await sdWebSerialPort.close(); } catch (e) {}
+        sdWebSerialPort = null;
+        btnSdWebSerial.innerText = '🔌 Browser USB';
+    }
+
+    btnSdWebSerial.addEventListener('click', async () => {
+        if (sdWebSerialActive) {
+            await stopSdWebSerial();
+            return;
+        }
+        if (!('serial' in navigator)) {
+            alert("Browser Web Serial needs Chrome or Edge. Use 'Read ESP32 Sensor' over local COM port or 'Manual Input'.");
+            return;
+        }
+        try {
+            await fetch('/sensor/release', { method: 'POST' });
+            sdWebSerialPort = await navigator.serial.requestPort();
+            await sdWebSerialPort.open({ baudRate: 115200 });
+            sdWebSerialActive = true;
+            btnSdWebSerial.innerText = '🔌 Disconnect Browser USB';
+            esp32Badge.innerText = '🟢 Browser WebSerial (115200)';
+            esp32Badge.style.background = '#dafbe1';
+            esp32Badge.style.color = '#1a7f37';
+
+            const decoder = new TextDecoder();
+            let buf = '';
+            sdWebSerialReader = sdWebSerialPort.readable.getReader();
+            (async () => {
+                try {
+                    while (sdWebSerialActive && sdWebSerialReader) {
+                        const { value, done } = await sdWebSerialReader.read();
+                        if (done) break;
+                        buf += decoder.decode(value, { stream: true });
+                        const lines = buf.split(/\r?\n/);
+                        buf = lines.pop() || '';
+                        for (const ln of lines) {
+                            const s = ln.trim();
+                            if (s.startsWith('{') && s.endsWith('}')) {
+                                try {
+                                    const p = JSON.parse(s);
+                                    if (p.temp !== undefined) {
+                                        document.getElementById('sensor-temp').value = p.temp;
+                                        document.getElementById('sensor-hum').value = p.hum ?? 0;
+                                        document.getElementById('sensor-gas').value = p.gas ?? 0;
+                                        document.getElementById('sensor-light').value = p.light ?? 0;
+                                        sdLatestSerialPkt = { ...p, ts: Date.now() };
+                                        esp32SourceInfo.innerText = 'Live WebSerial packet at ' + new Date().toLocaleTimeString();
+                                    }
+                                } catch (e) {}
+                            }
+                        }
+                    }
+                } catch (e) {} finally {
+                    if (sdWebSerialActive) stopSdWebSerial();
+                }
+            })();
+        } catch (err) {
+            await stopSdWebSerial();
+            if (err && err.name !== 'NotFoundError') alert("Web Serial error: " + err.message);
+        }
+    });
+
+    document.getElementById('btn-sd-baseline').addEventListener('click', () => {
+        const gasVal = Number(document.getElementById('sensor-gas').value);
+        if (!document.getElementById('sensor-gas').value || !Number.isFinite(gasVal)) {
+            setSdFeedback('Read clean ambient air first (or enter Gas ADC) before setting baseline.', true);
+            return;
+        }
+        sdBaselineAdc = gasVal;
+        sdBaselineBadge.innerText = 'Air Base: ' + gasVal.toFixed(0) + ' ADC';
+        setSdFeedback(`Saved clean-air MQ-135 baseline = <strong>${gasVal.toFixed(0)} ADC</strong>.`, false);
+    });
+
+    function renderSensorDataset(data) {
+        if (!data) return;
+        const cnt = Number(data.count || 0);
+        document.getElementById('sd-count-pill').innerText = cnt + (cnt === 1 ? ' Row Saved' : ' Rows Saved');
+        document.getElementById('btn-sd-undo').disabled = cnt === 0;
+        document.getElementById('btn-sd-clear').disabled = cnt === 0;
+
+        const gradeMap = data.stats_by_grade || data.stats_by_class || {};
+        const chips = Object.entries(gradeMap).map(([cls, n]) =>
+            `<span class="pill pill-info" style="font-family:var(--font-mono);">${cls}: ${n}</span>`
+        ).join('');
+        document.getElementById('sd-class-chips').innerHTML = chips;
+
+        const tbody = document.getElementById('sd-tbody');
+        const rows = data.recent_rows || [];
+        if (!rows.length) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);">No sensor rows recorded yet.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rows.slice(0, 8).map(r => `
+            <tr>
+                <td>${r.sample_id}</td>
+                <td><strong class="${Number(r.adulteration_pct) === 0 ? 'text-success' : 'text-danger'}">${r.graded_label || r.target_class} (${r.adulteration_pct}%)</strong></td>
+                <td>${r.readings_averaged || 1}</td>
+                <td>${r.temperature}</td>
+                <td>${r.humidity}</td>
+                <td>${r.gas}</td>
+                <td>${r.light}</td>
+                <td>${r.delta_gas}</td>
+            </tr>
+        `).join('');
+    }
+
+    async function refreshSensorDataset() {
+        try {
+            const res = await fetch('/sensor/dataset');
+            if (res.ok) renderSensorDataset(await res.json());
+        } catch (e) {}
+    }
+
+    function updateSessionPreview(buf, totalTarget, statusMsg) {
+        sdSessionBox.style.display = 'block';
+        sdSessionStatus.innerText = statusMsg;
+        if (buf.length > 0) {
+            const avgT = (buf.reduce((s, r) => s + r.temperature, 0) / buf.length).toFixed(2);
+            const avgH = (buf.reduce((s, r) => s + r.humidity, 0) / buf.length).toFixed(2);
+            const avgG = (buf.reduce((s, r) => s + r.gas, 0) / buf.length).toFixed(2);
+            const avgL = (buf.reduce((s, r) => s + r.light, 0) / buf.length).toFixed(2);
+            sdSessionAvg.innerText = `Running Avg (${buf.length}/${totalTarget}): Temp=${avgT}°C | Hum=${avgH}% | Gas=${avgG} | Light=${avgL} lux`;
+            sdSessionLog.innerHTML = buf.map((r, idx) =>
+                `#${idx + 1}: T=${r.temperature}, H=${r.humidity}, G=${r.gas}, L=${r.light}`
+            ).join('<br>');
+        } else {
+            sdSessionAvg.innerText = 'Running Avg: --';
+            sdSessionLog.innerHTML = '';
+        }
+    }
+
+    async function readSingleSensorPacket() {
+        if (sdWebSerialActive && sdLatestSerialPkt && (Date.now() - sdLatestSerialPkt.ts < 8000)) {
+            return {
+                temperature: Number(sdLatestSerialPkt.temp),
+                humidity: Number(sdLatestSerialPkt.hum ?? 0),
+                gas: Number(sdLatestSerialPkt.gas ?? 0),
+                light: Number(sdLatestSerialPkt.light ?? 0),
+                source: 'ESP32 Browser WebSerial',
+            };
+        }
+        if (chkSdManual.checked) {
+            const t = document.getElementById('sensor-temp').value;
+            const h = document.getElementById('sensor-hum').value;
+            const g = document.getElementById('sensor-gas').value;
+            const l = document.getElementById('sensor-light').value;
+            if (t !== '' && h !== '' && g !== '' && l !== '') {
+                return {
+                    temperature: Number(t),
+                    humidity: Number(h),
+                    gas: Number(g),
+                    light: Number(l),
+                    source: 'Manual UI',
+                };
+            }
+        }
+        const pkt = await fetchESP32Telemetry(false);
+        if (pkt && pkt.is_hardware_connected && pkt.temp !== null) {
+            return {
+                temperature: Number(pkt.temp),
+                humidity: Number(pkt.hum ?? 0),
+                gas: Number(pkt.gas ?? 0),
+                light: Number(pkt.light ?? 0),
+                source: pkt.source || 'ESP32 Python USB',
+            };
+        }
+        return null;
+    }
+
+    async function commitAveragedSample(readingsBuf, cfg, sourceLabel) {
+        const note = document.getElementById('sd-note').value.trim();
+        const res = await fetch('/sensor/dataset/add', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                food_type: cfg.food_type,
+                adulteration_pct: cfg.adulteration_pct,
+                readings: readingsBuf,
+                interval_seconds: cfg.gapSec,
+                gas_baseline: sdBaselineAdc,
+                sensor_source: sourceLabel,
+                note,
+            }),
+        });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.error || 'Failed to save averaged row.');
+        renderSensorDataset(out);
+        const row0 = (out.added && out.added[0]) || {};
+        setSdFeedback(
+            `Saved <strong>1 averaged row</strong> (<code>${cfg.graded_label}</code> · avg of ${readingsBuf.length} readings: Temp=${row0.temperature}, Hum=${row0.humidity}, Gas=${row0.gas}, Light=${row0.light}) to <code>sensor_data.csv</code>.`,
+            false
+        );
+    }
+
+    btnSdCancel.addEventListener('click', () => {
+        sdCancelFlag = true;
+        sdManualBuffer = [];
+        sdSessionBox.style.display = 'none';
+        updateSdLabels();
+        setSdFeedback('Capture cancelled — buffered readings cleared without writing CSV.', true);
+    });
+
+    btnSdBufAdd.addEventListener('click', async () => {
+        if (sdBusy) return;
+        const cfg = resolvedSdConfig();
+        const pkt = await readSingleSensorPacket();
+        if (!pkt) {
+            setSdFeedback('Read ESP32 or enable Manual Input and fill Temp, Humidity, Gas & Light first.', true);
+            return;
+        }
+        sdManualBuffer.push({
+            temperature: pkt.temperature,
+            humidity: pkt.humidity,
+            gas: pkt.gas,
+            light: pkt.light,
+        });
+        updateSdLabels();
+        updateSessionPreview(
+            sdManualBuffer,
+            cfg.readingsN,
+            `Buffered ${sdManualBuffer.length} / ${cfg.readingsN} readings for ${cfg.graded_label}`
+        );
+
+        if (sdManualBuffer.length >= cfg.readingsN) {
+            try {
+                const copy = [...sdManualBuffer];
+                sdManualBuffer = [];
+                updateSdLabels();
+                await commitAveragedSample(copy, cfg, pkt.source);
+                sdSessionBox.style.display = 'none';
+            } catch (err) {
+                setSdFeedback(err.message, true);
+            }
+        }
+    });
+
+    btnSdRecord.addEventListener('click', async () => {
+        if (sdBusy) return;
+        const cfg = resolvedSdConfig();
+        const firstCheck = await readSingleSensorPacket();
+        if (!firstCheck) {
+            setSdFeedback('Plug ESP32 USB (or click Manual Input and fill values / use Buffer Reading) first.', true);
+            return;
+        }
+
+        if (cfg.readingsN > 1 && chkSdManual.checked && !sdWebSerialActive && firstCheck.source === 'Manual UI') {
+            setSdFeedback(`In Manual Input mode, use <strong>Buffer Reading (${sdManualBuffer.length}/${cfg.readingsN})</strong> each 30s so readings aren't duplicated — or plug ESP32 USB for automatic 5×30s capture.`, true);
+            return;
+        }
+
+        sdBusy = true;
+        sdCancelFlag = false;
+        btnSdRecord.disabled = true;
+        btnSdBufAdd.disabled = true;
+        const timedReadings = [];
+        let lastSrc = firstCheck.source;
+
+        try {
+            for (let step = 1; step <= cfg.readingsN; step++) {
+                if (sdCancelFlag) return;
+                const pkt = step === 1 ? firstCheck : await readSingleSensorPacket();
+                if (!pkt) throw new Error(`Lost ESP32 connection at reading ${step}/${cfg.readingsN}.`);
+                lastSrc = pkt.source;
+                timedReadings.push({
+                    temperature: pkt.temperature,
+                    humidity: pkt.humidity,
+                    gas: pkt.gas,
+                    light: pkt.light,
+                });
+
+                if (step < cfg.readingsN) {
+                    for (let rem = cfg.gapSec; rem > 0; rem--) {
+                        if (sdCancelFlag) return;
+                        btnSdRecord.innerText = `Capturing ${step}/${cfg.readingsN} · Wait ${rem}s`;
+                        updateSessionPreview(
+                            timedReadings,
+                            cfg.readingsN,
+                            `Captured ${step}/${cfg.readingsN} for ${cfg.graded_label} · Next read in ${rem}s`
+                        );
+                        await new Promise(r => setTimeout(r, 1000));
+                    }
+                } else {
+                    updateSessionPreview(
+                        timedReadings,
+                        cfg.readingsN,
+                        `Captured ${cfg.readingsN}/${cfg.readingsN} — Averaging & Saving Row...`
+                    );
+                }
+            }
+
+            if (!sdCancelFlag) {
+                await commitAveragedSample(timedReadings, cfg, lastSrc);
+                sdSessionBox.style.display = 'none';
+            }
+        } catch (err) {
+            setSdFeedback(err.message, true);
+        } finally {
+            sdBusy = false;
+            sdCancelFlag = false;
+            btnSdRecord.disabled = false;
+            btnSdBufAdd.disabled = false;
+            updateSdLabels();
+        }
+    });
+
+    document.getElementById('btn-sd-undo').addEventListener('click', async () => {
+        const res = await fetch('/sensor/dataset/undo', { method: 'POST' });
+        const out = await res.json();
+        renderSensorDataset(out);
+        setSdFeedback(out.removed ? `Removed last sample <code>${out.removed.sample_id}</code>.` : 'Dataset empty.', false);
+    });
+
+    document.getElementById('btn-sd-clear').addEventListener('click', async () => {
+        if (!confirm('Clear all rows from acquired_sensor_datasets/sensor_data.csv?')) return;
+        const res = await fetch('/sensor/dataset', { method: 'DELETE' });
+        const out = await res.json();
+        renderSensorDataset(out);
+        setSdFeedback('Cleared sensor_data.csv.', false);
+    });
+
+    updateSdLabels();
     refreshKnowledgeBase();
     refreshAgentConfig();
+    refreshSensorDataset();
 
 </script>
 

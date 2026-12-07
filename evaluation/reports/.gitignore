@@ -1,0 +1,5 @@
+# Validation and (later) evaluation reports are generated artifacts.
+# Keep the directory and placeholder visible to Git.
+*
+!.gitignore
+!.gitkeep

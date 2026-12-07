@@ -1,0 +1,1 @@
+dataset_type,sample_id,physical_sample_id,image_path,temperature,humidity,gas,light,ground_truth_label,food_type,adulteration_level,source,collection_date,verification_method,split

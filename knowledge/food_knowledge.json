@@ -1,0 +1,354 @@
+[
+  {
+    "id": "image-model-classes",
+    "title": "Image model classes and inference",
+    "questions": [
+      "What classes can the image model predict?",
+      "What does the vision model detect?",
+      "How does the image analysis work?"
+    ],
+    "keywords": [
+      "image model",
+      "vision model",
+      "image analysis",
+      "classes",
+      "mobilenet",
+      "mobilenetv2",
+      "red chilli",
+      "turmeric",
+      "authentic",
+      "adulterated",
+      "softmax",
+      "224"
+    ],
+    "answer": "The image model is a MobileNetV2 checkpoint with four output classes: Red_Chilli_Adulterated, Red_Chilli_Authentic, Turmeric_Adulterated and Turmeric_Authentic. It receives a 224x224 center crop normalized with ImageNet mean and standard deviation, and returns one softmax probability per class. The class order is read from model/FoodTrust-model_classes.json.",
+    "limitations": [
+      "A model probability is not a laboratory confirmation.",
+      "The original training script is not present in this repository, so training-time preprocessing is inferred from the existing inference code."
+    ],
+    "sources": ["app.py", "model/FoodTrust-model_classes.json", "foodtrust/image_service.py"]
+  },
+  {
+    "id": "sensor-model-features",
+    "title": "Sensor model features and class outputs",
+    "questions": [
+      "What features does the sensor model use?",
+      "What does the sensor model predict?",
+      "How many features does the RandomForest use?"
+    ],
+    "keywords": [
+      "sensor model",
+      "randomforest",
+      "random forest",
+      "features",
+      "feature order",
+      "temperature",
+      "humidity",
+      "gas",
+      "light",
+      "100 estimators",
+      "classes"
+    ],
+    "answer": "The sensor model is a scikit-learn RandomForestClassifier with 100 estimators and four inputs in this order: temperature, humidity, gas, light. Its artifact declares two output classes: Red_Chilli_Adulterated and Red_Chilli_Authentic. The joblib artifact does not store feature names, so the backend enforces the documented order and never reorders values silently.",
+    "limitations": [
+      "Because the artifact has no feature_names_in_, feature order is a project convention, not artifact metadata.",
+      "The sensor dataset was synthetic; no real-world accuracy is claimed."
+    ],
+    "sources": ["verdict_agent.py", "model/sensor_model.joblib", "foodtrust/sensor_service.py"]
+  },
+  {
+    "id": "sensor-units",
+    "title": "Sensor units and aliases",
+    "questions": [
+      "What sensor units are expected?",
+      "Does the backend convert temperature or gas units?",
+      "Which ESP32 field names are supported?"
+    ],
+    "keywords": [
+      "sensor units",
+      "units",
+      "celsius",
+      "humidity percent",
+      "mq135",
+      "mq-135",
+      "adc",
+      "lux",
+      "aliases",
+      "temp_avg",
+      "humidity_avg",
+      "gas_adc_avg",
+      "light_lux_avg",
+      "temp",
+      "hum"
+    ],
+    "answer": "The accepted units are Celsius for temperature, percent relative humidity for humidity, raw MQ-135 ADC for gas, and lux for light. The API accepts aliases used by the frontend, ESP32 firmware, and dataset files, including temp, hum, temperature_c, humidity_pct, gas_adc_mq135, and light_lux_bh1750. No unit conversion is applied because no verified conversion rule exists in the repository.",
+    "limitations": [
+      "If incoming hardware units differ from the training units, the prediction must not be described as reliable.",
+      "The backend reports the units it assumes; it does not calibrate the sensors."
+    ],
+    "sources": ["esp32_reader.py", "acquired_sensor_datasets/sensor_data_acquisition.csv", "arduino_sensor_node/README.md"]
+  },
+  {
+    "id": "sensor-dataset-limitations",
+    "title": "Synthetic sensor dataset and real-world validation",
+    "questions": [
+      "Can the sensor model be trusted in the real world?",
+      "What accuracy does the sensor model have?",
+      "Why is real ESP32 validation needed?"
+    ],
+    "keywords": [
+      "accuracy",
+      "validation",
+      "synthetic",
+      "dataset",
+      "real world",
+      "real-world",
+      "ground truth",
+      "labelled",
+      "labeled",
+      "esp32",
+      "calibration"
+    ],
+    "answer": "No real-world accuracy is claimed. The sensor dataset previously inspected was synthetic, and the local CSV files in this repository contain headers but no rows. Reliable evaluation requires independently labelled physical samples collected with the actual ESP32 hardware, in the same units and feature order used for training, with a held-out test set. The backend therefore returns a limitations list with every sensor prediction.",
+    "limitations": [
+      "Synthetic validation metrics must not be presented as real-world performance.",
+      "No sensor calibration constants or physical decision thresholds are defined by this integration."
+    ],
+    "sources": ["acquired_sensor_datasets/sensor_data.csv", "README.md", "foodtrust/sensor_service.py"]
+  },
+  {
+    "id": "router-behaviour",
+    "title": "How the no-LLM router chooses a service",
+    "questions": [
+      "How does the router decide which model to use?",
+      "Is an LLM used for routing?",
+      "What happens with an ambiguous query?"
+    ],
+    "keywords": [
+      "router",
+      "routing",
+      "no llm",
+      "no-llm",
+      "intent",
+      "service selection",
+      "ambiguous",
+      "clarification",
+      "image and sensor",
+      "combined"
+    ],
+    "answer": "Routing is deterministic and explainable. An uploaded image selects image analysis; complete sensor values select sensor analysis; both select combined analysis, which runs the two models independently and never fuses their outputs. With no model input, a general food or adulteration question selects knowledge retrieval. Requests that lack required input, or that cannot be classified confidently, return a clarification response instead of guessing. No LLM is called by the router or by the new knowledge endpoint.",
+    "limitations": [
+      "Routing uses keyword and input-presence rules, not semantic embeddings.",
+      "A clarification response is a safe outcome, not a failed prediction."
+    ],
+    "sources": ["foodtrust/router.py", "foodtrust/api.py"]
+  },
+  {
+    "id": "combined-analysis",
+    "title": "Combined image and sensor analysis",
+    "questions": [
+      "What happens when I send an image and sensor values together?",
+      "Does the system fuse image and sensor probabilities?"
+    ],
+    "keywords": [
+      "combined",
+      "both models",
+      "fusion",
+      "fuse",
+      "image and sensor",
+      "agreement",
+      "independent"
+    ],
+    "answer": "Combined analysis runs the image model and the sensor model independently. The response contains each model's actual class and probabilities, plus a simple agreement label when the two outputs are comparable. No fused score, blended probability, or invented combined verdict is produced. If one model fails, the response is marked partial and only the successful model's result is returned.",
+    "limitations": [
+      "The optional legacy fusion_model.joblib path is not part of the new combined endpoint.",
+      "Agreement between two models is not proof of correctness."
+    ],
+    "sources": ["foodtrust/api.py", "foodtrust/router.py", "app.py"]
+  },
+  {
+    "id": "red-chilli-adulteration",
+    "title": "Red chilli adulteration: screening context",
+    "questions": [
+      "How can red chilli adulteration be detected?",
+      "What are common red chilli adulterants?",
+      "Why does the system screen red chilli powder?"
+    ],
+    "keywords": [
+      "red chilli",
+      "red chili",
+      "chilli powder",
+      "adulteration",
+      "adulterant",
+      "brick powder",
+      "dye",
+      "colour",
+      "color",
+      "purity",
+      "authentic"
+    ],
+    "answer": "FoodTrust treats red chilli authenticity as a screening problem. The vision model classifies a sample as Red_Chilli_Authentic or Red_Chilli_Adulterated (and also has turmeric classes), while the sensor model can use temperature, humidity, gas, and light readings as a separate signal. The legacy optical analyzer also reports colour ratios, but those are heuristic features, not a chemical test. Confirming adulteration, identifying a specific adulterant, or measuring adulteration percentage requires validated laboratory methods.",
+    "limitations": [
+      "The repository does not define a verified list of adulterants or safe concentration limits.",
+      "Do not present a model label as proof of food safety or as a specific chemical identification."
+    ],
+    "sources": ["verdict_agent.py", "model/FoodTrust-model_classes.json", "README.md"]
+  },
+  {
+    "id": "turmeric-classes",
+    "title": "Turmeric classes in the image model",
+    "questions": [
+      "Can the system analyse turmeric?",
+      "What turmeric classes exist?"
+    ],
+    "keywords": [
+      "turmeric",
+      "haldi",
+      "turmeric adulterated",
+      "turmeric authentic",
+      "classes"
+    ],
+    "answer": "The image checkpoint has two turmeric classes: Turmeric_Adulterated and Turmeric_Authentic. The sensor model, however, declares only Red_Chilli_Adulterated and Red_Chilli_Authentic. A turmeric image combined with sensor values therefore produces results that are not directly comparable, and the combined endpoint reports that limitation rather than inventing a fusion.",
+    "limitations": [
+      "The sensor artifact has no turmeric classes.",
+      "Image predictions for turmeric are subject to the same non-laboratory limitation."
+    ],
+    "sources": ["model/FoodTrust-model_classes.json", "foodtrust/sensor_service.py", "foodtrust/api.py"]
+  },
+  {
+    "id": "model-missing",
+    "title": "What happens if a model artifact is missing",
+    "questions": [
+      "What happens when the model file is missing?",
+      "Why does the API return 503?"
+    ],
+    "keywords": [
+      "missing model",
+      "model missing",
+      "checkpoint missing",
+      "503",
+      "unavailable",
+      "error",
+      "load error"
+    ],
+    "answer": "The backend checks for each artifact at startup and exposes availability through GET /api/v1/models/status. If a requested model is missing or cannot be loaded, its endpoint returns HTTP 503 with a controlled error message. The backend does not substitute random or uniform probabilities, and it does not return a fake success response.",
+    "limitations": [
+      "Startup logs are the place to inspect detailed load failures; API clients receive sanitized messages."
+    ],
+    "sources": ["foodtrust/registry.py", "foodtrust/api.py", "foodtrust/errors.py"]
+  },
+  {
+    "id": "human-review-memory",
+    "title": "Human review memory and learned patterns",
+    "questions": [
+      "What is the learned knowledge file?",
+      "How are human review patterns stored?"
+    ],
+    "keywords": [
+      "human review",
+      "learned patterns",
+      "learned knowledge",
+      "agent memory",
+      "case-based",
+      "patterns",
+      "feedback"
+    ],
+    "answer": "The existing PatternKnowledgeBase stores human-reviewed cases, threshold adjustments, and learned pattern descriptions in agent_memory/learned_knowledge.json. The new knowledge endpoint can read those learned patterns as a local, read-only knowledge source. It does not modify them and does not turn them into general food-safety facts.",
+    "limitations": [
+      "Learned patterns reflect specific reviewed cases and may not generalize.",
+      "The current learned_knowledge.json contains no patterns."
+    ],
+    "sources": ["verdict_agent.py", "agent_memory/learned_knowledge.json", "foodtrust/knowledge.py"]
+  },
+  {
+    "id": "api-endpoints",
+    "title": "Service API endpoints",
+    "questions": [
+      "Which API endpoints are available?",
+      "How do I call image, sensor, combined, or knowledge analysis?"
+    ],
+    "keywords": [
+      "api",
+      "endpoint",
+      "endpoints",
+      "api/v1",
+      "image analyze",
+      "sensor analyze",
+      "knowledge query",
+      "status"
+    ],
+    "answer": "The Phase 2 service API provides POST /api/v1/analyze for deterministic routing, POST /api/v1/image/analyze, POST /api/v1/sensor/analyze, POST /api/v1/knowledge/query, GET /api/v1/models/status, and GET /api/v1/health. The existing legacy endpoints, including POST /predict and the ESP32 routes, remain registered for backward compatibility.",
+    "limitations": [
+      "The new endpoints use a consistent JSON envelope with ok, service, request_id, data, warnings, and error fields."
+    ],
+    "sources": ["foodtrust/api.py", "app.py"]
+  },
+  {
+    "id": "ambiguous-request",
+    "title": "Ambiguous requests and clarification",
+    "questions": [
+      "What does the system do with an ambiguous request?",
+      "Why did I receive a clarification response?"
+    ],
+    "keywords": [
+      "ambiguous",
+      "clarification",
+      "clarify",
+      "not enough information",
+      "missing input",
+      "which model"
+    ],
+    "answer": "The router returns a clarification response when it cannot identify a reliable knowledge topic and no image or complete sensor reading is available, or when sensor fields are incomplete. The response lists the accepted inputs so the caller can retry with an image, four sensor values, or a more specific food/adulteration question. The system does not guess a model or fabricate a prediction.",
+    "limitations": [
+      "Clarification responses use HTTP 200 with a status field because they are valid routed outcomes, not transport errors."
+    ],
+    "sources": ["foodtrust/router.py", "foodtrust/api.py"]
+  },
+  {
+    "id": "food-safety-disclaimer",
+    "title": "Food safety and operational limits",
+    "questions": [
+      "Can FoodTrust guarantee that food is safe?",
+      "Is this a certified adulteration test?"
+    ],
+    "keywords": [
+      "food safety",
+      "safe",
+      "guarantee",
+      "certified",
+      "laboratory",
+      "regulatory",
+      "operational",
+      "production"
+    ],
+    "answer": "No. FoodTrust is a screening prototype. Its image and sensor outputs are statistical model predictions and do not certify food safety, identify a specific adulterant, or replace laboratory and regulatory testing. Production use requires hardware calibration, independently labelled validation data, monitoring, and a human review process.",
+    "limitations": [
+      "This repository does not contain evidence of production readiness or real-world accuracy."
+    ],
+    "sources": ["README.md", "docs/PHASE2_AUDIT.md"]
+  },
+  {
+    "id": "mq135-caveat",
+    "title": "MQ-135 gas readings are not chemical identification",
+    "questions": [
+      "What does the gas sensor measure?",
+      "Can the MQ-135 identify a specific adulterant?"
+    ],
+    "keywords": [
+      "mq135",
+      "mq-135",
+      "gas sensor",
+      "adc",
+      "voc",
+      "air quality",
+      "chemical",
+      "specificity"
+    ],
+    "answer": "The MQ-135 is a broad air-quality and volatile-gas sensor. Its raw ADC value is not a specific chemical fingerprint and cannot by itself identify a particular adulterant. The sensor model may use the value as one input, but the backend does not invent conversion formulas, concentration estimates, or chemical thresholds from it.",
+    "limitations": [
+      "Sensor warm-up, enclosure, airflow, and calibration strongly affect raw readings.",
+      "No calibrated gas concentration model is present in this repository."
+    ],
+    "sources": ["arduino_sensor_node/README.md", "data_acquisition.py", "foodtrust/sensor_service.py"]
+  }
+]

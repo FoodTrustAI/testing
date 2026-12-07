@@ -163,20 +163,7 @@ class SpicePerceptionTools:
     def ask_vision_cnn_model(self, input_tensor):
         """Queries fine-tuned MobileNetV2 (FoodTrust-model.pth) for 4-class probabilities."""
         if self.vision_model is None:
-            return {
-                "available": False,
-                "p_chilli_adul": 0.25,
-                "p_chilli_auth": 0.25,
-                "p_turmeric_adul": 0.25,
-                "p_turmeric_auth": 0.25,
-                "prob_chilli": 0.50,
-                "prob_turmeric": 0.50,
-                "norm_chilli_auth": 0.50,
-                "norm_chilli_adul": 0.50,
-                "normalized_entropy": 1.0,
-                "confidence_margin": 0.0,
-                "raw_v_probs": [0.25, 0.25, 0.25, 0.25],
-            }
+            raise RuntimeError("Image model is not loaded; refusing to fabricate probabilities.")
 
         with torch.no_grad():
             outputs = self.vision_model(input_tensor)
@@ -257,14 +244,35 @@ class SpicePerceptionTools:
         }
 
     def ask_sensor_fusion_model(self, raw_v_probs, telemetry):
-        """Queries trained Sensor/Fusion models or interprets raw ESP32 physical telemetry."""
-        if not telemetry or telemetry.get("temp") is None:
+        """Queries the trained sensor/fusion models using only validated telemetry."""
+        if not telemetry:
             return {"provided": False, "sensor_adjustment": 0.0, "summary": "No ESP32 telemetry attached"}
 
-        temp = float(telemetry["temp"])
-        hum = float(telemetry.get("hum") or 0.0)
-        gas = float(telemetry.get("gas") or 0.0)
-        light = float(telemetry.get("light") or 0.0)
+        required = ("temp", "hum", "gas", "light")
+        if any(telemetry.get(field) is None for field in required):
+            return {
+                "provided": True,
+                "sensor_adjustment": 0.0,
+                "sensor_error": "All four sensor fields are required; no prediction was made.",
+                "summary": "Incomplete ESP32 telemetry rejected",
+            }
+
+        try:
+            temp, hum, gas, light = (float(telemetry[field]) for field in required)
+        except (TypeError, ValueError):
+            return {
+                "provided": True,
+                "sensor_adjustment": 0.0,
+                "sensor_error": "Sensor values must be numeric; no prediction was made.",
+                "summary": "Non-numeric ESP32 telemetry rejected",
+            }
+        if not all(math.isfinite(value) for value in (temp, hum, gas, light)):
+            return {
+                "provided": True,
+                "sensor_adjustment": 0.0,
+                "sensor_error": "Sensor values must be finite; no prediction was made.",
+                "summary": "Non-finite ESP32 telemetry rejected",
+            }
 
         payload = {
             "provided": True,
@@ -277,56 +285,53 @@ class SpicePerceptionTools:
             "summary": f"Temp={temp}C, Hum={hum}%, Gas={gas} ADC, Light={light} lux",
         }
 
-        if self.sensor_model is not None:
-            try:
-                s_input = [[temp, hum, gas, light]]
-                s_probs = self.sensor_model.predict_proba(s_input)[0]
-                s_classes = [str(c) for c in getattr(self.sensor_model, "classes_", [])]
+        if self.sensor_model is None:
+            payload["sensor_error"] = "Sensor model is unavailable; no sensor prediction was made."
+            payload["summary"] += " | Sensor model unavailable"
+            return payload
 
-                if self.fusion_model is not None:
-                    if isinstance(self.fusion_model, dict) and "model" in self.fusion_model:
-                        est = self.fusion_model["model"]
-                        v_classes = list(self.fusion_model.get("vision_classes") or [])
-                        f_s_classes = list(self.fusion_model.get("sensor_classes") or s_classes)
-                        feat_cols = list(self.fusion_model.get("feature_columns") or [])
-                        row_map = {f"vision_prob_{c}": float(raw_v_probs[i]) for i, c in enumerate(v_classes) if i < len(raw_v_probs)}
-                        for i, c in enumerate(f_s_classes):
-                            if i < len(s_probs):
-                                row_map[f"sensor_prob_{c}"] = float(s_probs[i])
-                        combined = [[row_map.get(col, 0.0) for col in feat_cols]] if feat_cols else [list(raw_v_probs) + s_probs.tolist()]
-                    else:
-                        est = self.fusion_model
-                        combined = [list(raw_v_probs) + s_probs.tolist()]
-                    pred = str(est.predict(combined)[0])
-                    conf = float(np.max(est.predict_proba(combined)))
-                    payload["fusion_used"] = True
-                    payload["fusion_prediction"] = pred
-                    payload["fusion_confidence"] = round(conf, 4)
-                    payload["sensor_adjustment"] = round((conf * 18.0) if "authentic" in pred.lower() else -(conf * 18.0), 2)
-                    payload["summary"] += f" | Fusion={pred} ({conf*100:.1f}%)"
-                    return payload
+        try:
+            s_input = [[temp, hum, gas, light]]
+            s_probs = self.sensor_model.predict_proba(s_input)[0]
+            s_classes = [str(c) for c in getattr(self.sensor_model, "classes_", [])]
 
-                if len(s_probs) > 0:
-                    top_idx = int(np.argmax(s_probs))
-                    conf = float(s_probs[top_idx])
-                    pred = s_classes[top_idx] if top_idx < len(s_classes) else ("Authentic" if conf >= 0.5 else "Adulterated")
-                    payload["sensor_model_used"] = True
-                    payload["sensor_prediction"] = pred
-                    payload["sensor_confidence"] = round(conf, 4)
-                    payload["sensor_adjustment"] = round((conf * 14.0) if "authentic" in pred.lower() else -(conf * 14.0), 2)
-                    payload["summary"] += f" | SensorML={pred} ({conf*100:.1f}%)"
-                    return payload
-            except Exception as exc:
-                payload["fusion_error"] = str(exc)
+            if self.fusion_model is not None:
+                if isinstance(self.fusion_model, dict) and "model" in self.fusion_model:
+                    est = self.fusion_model["model"]
+                    v_classes = list(self.fusion_model.get("vision_classes") or [])
+                    f_s_classes = list(self.fusion_model.get("sensor_classes") or s_classes)
+                    feat_cols = list(self.fusion_model.get("feature_columns") or [])
+                    row_map = {f"vision_prob_{c}": float(raw_v_probs[i]) for i, c in enumerate(v_classes) if i < len(raw_v_probs)}
+                    for i, c in enumerate(f_s_classes):
+                        if i < len(s_probs):
+                            row_map[f"sensor_prob_{c}"] = float(s_probs[i])
+                    combined = [[row_map.get(col, 0.0) for col in feat_cols]] if feat_cols else [list(raw_v_probs) + s_probs.tolist()]
+                else:
+                    est = self.fusion_model
+                    combined = [list(raw_v_probs) + s_probs.tolist()]
+                pred = str(est.predict(combined)[0])
+                conf = float(np.max(est.predict_proba(combined)))
+                payload["fusion_used"] = True
+                payload["fusion_prediction"] = pred
+                payload["fusion_confidence"] = round(conf, 4)
+                payload["sensor_adjustment"] = round((conf * 18.0) if "authentic" in pred.lower() else -(conf * 18.0), 2)
+                payload["summary"] += f" | Fusion={pred} ({conf*100:.1f}%)"
+                return payload
 
-        # Physical anomaly screening fallback when sensor_model.joblib is absent:
-        # Elevated MQ-135 volatile gas ADC (> 520) hints chemical/solvent adulterants.
-        if gas > 520:
-            payload["sensor_adjustment"] = -15.0
-            payload["summary"] += " | Elevated gas reading hints possible chemical additive"
-        elif gas > 0 and gas <= 460 and 30.0 <= hum <= 75.0:
-            payload["sensor_adjustment"] = 5.0
-            payload["summary"] += " | Normal organic gas/humidity baseline"
+            if len(s_probs) > 0:
+                top_idx = int(np.argmax(s_probs))
+                conf = float(s_probs[top_idx])
+                pred = s_classes[top_idx] if top_idx < len(s_classes) else ("Authentic" if conf >= 0.5 else "Adulterated")
+                payload["sensor_model_used"] = True
+                payload["sensor_prediction"] = pred
+                payload["sensor_confidence"] = round(conf, 4)
+                payload["sensor_adjustment"] = round((conf * 14.0) if "authentic" in pred.lower() else -(conf * 14.0), 2)
+                payload["summary"] += f" | SensorML={pred} ({conf*100:.1f}%)"
+                return payload
+        except Exception:
+            payload["sensor_error"] = "Sensor model inference failed; no sensor prediction was made."
+            payload["summary"] += " | Sensor model inference failed"
+
         return payload
 
     def collect_all_evidence(self, img, telemetry=None, learned_exceptions=None):
@@ -644,7 +649,7 @@ class PatternKnowledgeBase:
 
         manifest = {
             "published_at": utc_now_iso(),
-            "source_testing_dir": os.path.abspath(self.storage_dir),
+            "source_testing_dir": os.path.basename(os.path.abspath(self.storage_dir)),
             "total_reviews": self.knowledge["stats"]["total_reviews"],
             "learned_patterns_count": len(self.knowledge["learned_patterns"]),
             "verified_cases_count": len(self.knowledge["verified_cases"]),
@@ -767,7 +772,7 @@ class SensorDatasetStore:
             stats_by_grade[grade] = stats_by_grade.get(grade, 0) + 1
         return {
             "count": len(rows),
-            "csv_path": self.csv_path,
+            "csv_path": os.path.basename(self.csv_path),
             "stats_by_class": stats_by_class,
             "stats_by_grade": stats_by_grade,
             "recent_rows": list(reversed(rows[-limit:])),

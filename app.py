@@ -1,15 +1,20 @@
+import io
 import json
+import logging
 import os
 import time
 from collections import OrderedDict
 
 import joblib
 import torch
-import torch.nn as nn
 from flask import Flask, jsonify, make_response, request
 from PIL import Image
-from torchvision import models, transforms
+from torchvision import models
 
+from foodtrust.api import install_legacy_payload_handler, register_api
+from foodtrust.image_service import MAX_IMAGE_BYTES as SERVICE_MAX_IMAGE_BYTES
+from foodtrust.knowledge import KnowledgeRetriever
+from foodtrust.registry import ModelRegistry
 from verdict_agent import (
     CANONICAL_CLASSES,
     FoodTrustVerdictAgent,
@@ -18,6 +23,11 @@ from verdict_agent import (
     SensorDatasetStore,
     SpicePerceptionTools,
 )
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+LOGGER = logging.getLogger(__name__)
+
+LEGACY_MAX_IMAGE_BYTES = max(16 * 1024 * 1024, SERVICE_MAX_IMAGE_BYTES)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__, root_path=BASE_DIR, static_folder=os.path.join(BASE_DIR, "templates"))
@@ -40,35 +50,19 @@ gatekeeper_classes = gatekeeper_weights.meta["categories"]
 # ==========================================
 # STAGE 2: VISION, SENSOR & AGENT INITIALIZATION
 # ==========================================
-print("Loading Stage 2: Multimodal Vision & Verdict Agent...")
-vision_model = models.mobilenet_v2(weights=None)
-vision_model.classifier[1] = nn.Linear(vision_model.last_channel, 4)
+print("Loading Stage 2: Multimodal Vision, Sensor & Verdict Agent...")
+model_registry = ModelRegistry(BASE_DIR)
+model_registry.load_all()
+vision_model = model_registry.image_service.model
+sensor_model = model_registry.sensor_service.estimator
+transform = model_registry.image_service.transform
+if vision_model is None:
+    print("[FoodTrust] Warning: FoodTrust image model unavailable. Legacy /predict will return 503.")
+if sensor_model is None:
+    print("[FoodTrust] Warning: FoodTrust sensor model unavailable. Sensor analysis will return 503.")
 
-MODEL_PATH = os.path.join(BASE_DIR, "model", "FoodTrust-model.pth")
-if not os.path.exists(MODEL_PATH):
-    alt_path = os.path.join(BASE_DIR, "..", "FoodTrust-model", "FoodTrust-model.pth")
-    if os.path.exists(alt_path):
-        MODEL_PATH = alt_path
-
-if os.path.exists(MODEL_PATH):
-    vision_model.load_state_dict(torch.load(MODEL_PATH, map_location=torch.device("cpu")))
-    vision_model.eval()
-    print(f"[FoodTrust] Vision Model loaded from {MODEL_PATH}")
-else:
-    vision_model = None
-    print("[FoodTrust] Warning: FoodTrust-model.pth not found!")
-
-sensor_model = None
 fusion_model = None
-sensor_model_path = os.path.join(BASE_DIR, "model", "sensor_model.joblib")
 fusion_model_path = os.path.join(BASE_DIR, "model", "fusion_model.joblib")
-
-if os.path.exists(sensor_model_path):
-    try:
-        sensor_model = joblib.load(sensor_model_path)
-        print("[FoodTrust] Sensor model loaded.")
-    except Exception as e:
-        print(f"[FoodTrust] Warning: Could not load sensor_model.joblib: {e}")
 
 if os.path.exists(fusion_model_path):
     try:
@@ -88,12 +82,7 @@ except Exception as e:
     esp32_sensor_reader = None
     print(f"[FoodTrust] Warning: Could not initialize ESP32SensorReader: {e}")
 
-transform = transforms.Compose([
-    transforms.Resize(256),
-    transforms.CenterCrop(224),
-    transforms.ToTensor(),
-    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-])
+transform = model_registry.image_service.transform
 
 
 def _load_agent_config():
@@ -137,6 +126,20 @@ def _build_verdict_agent():
 
 verdict_agent = _build_verdict_agent()
 sensor_dataset = SensorDatasetStore(os.path.join(BASE_DIR, "acquired_sensor_datasets"))
+knowledge_retriever = KnowledgeRetriever(
+    knowledge_path=os.path.join(BASE_DIR, "knowledge", "food_knowledge.json"),
+    learned_knowledge_path=os.path.join(AGENT_MEMORY_DIR, "learned_knowledge.json"),
+)
+
+app.config["MAX_CONTENT_LENGTH"] = LEGACY_MAX_IMAGE_BYTES
+register_api(
+    app,
+    image_service=model_registry.image_service,
+    sensor_service=model_registry.sensor_service,
+    knowledge_service=knowledge_retriever,
+    registry=model_registry,
+)
+install_legacy_payload_handler(app)
 
 
 def _load_pending_cases():
@@ -237,25 +240,41 @@ def predict():
     """Runs perception tools -> agent calculation -> returns candidate verdict for human review."""
     if "image" not in request.files:
         return jsonify({"error": "No image uploaded"}), 400
+    if vision_model is None:
+        return jsonify({"error": "Image model is unavailable. Check /api/v1/models/status."}), 503
 
     file = request.files["image"]
     image_name = file.filename or "uploaded_sample.jpg"
 
     telemetry = None
-    temp = request.form.get("temp")
-    if temp is not None and str(temp).strip() != "":
+    raw_sensor_fields = {
+        field: (request.form.get(field) or "").strip()
+        for field in ("temp", "hum", "gas", "light")
+    }
+    if any(raw_sensor_fields.values()):
+        if not all(raw_sensor_fields.values()):
+            return jsonify({
+                "error": "Provide temp, hum, gas and light together, or omit all sensor fields."
+            }), 400
         try:
             telemetry = {
-                "temp": float(temp),
-                "hum": float(request.form.get("hum") or 0.0),
-                "gas": float(request.form.get("gas") or 0.0),
-                "light": float(request.form.get("light") or 0.0),
+                "temp": float(raw_sensor_fields["temp"]),
+                "hum": float(raw_sensor_fields["hum"]),
+                "gas": float(raw_sensor_fields["gas"]),
+                "light": float(raw_sensor_fields["light"]),
             }
         except ValueError:
-            telemetry = None
+            return jsonify({"error": "Sensor values must be numeric."}), 400
+
+    image_bytes = file.stream.read(LEGACY_MAX_IMAGE_BYTES + 1)
+    if len(image_bytes) > LEGACY_MAX_IMAGE_BYTES:
+        return jsonify({"error": "Uploaded image is too large."}), 413
+    try:
+        img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+    except Exception:
+        return jsonify({"error": "Uploaded file is not a readable image."}), 400
 
     try:
-        img = Image.open(file.stream).convert("RGB")
         result = verdict_agent.run_verdict(img, telemetry=telemetry)
 
         PENDING_CASES[result["case_id"]] = {
@@ -265,8 +284,9 @@ def predict():
         }
         _save_pending_cases(PENDING_CASES)
         return jsonify(result)
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    except Exception:
+        app.logger.exception("Legacy /predict failed")
+        return jsonify({"error": "Prediction failed. Check server logs for details."}), 500
 
 
 @app.route("/review", methods=["POST"])
@@ -312,6 +332,8 @@ def get_agent_knowledge():
         try:
             with open(manifest_file, "r", encoding="utf-8") as mf:
                 dep_manifest = json.load(mf)
+            if isinstance(dep_manifest, dict):
+                dep_manifest = {k: v for k, v in dep_manifest.items() if k != "source_testing_dir"}
         except Exception:
             dep_manifest = None
 
@@ -325,7 +347,7 @@ def get_agent_knowledge():
         "learned_patterns": list(reversed(k.get("learned_patterns", []))),
         "recent_reviews": list(reversed(k.get("verified_cases", [])[-10:])),
         "deployment_sync": {
-            "deployment_dir": MAIN_DEPLOYMENT_KNOWLEDGE_DIR,
+            "deployment_dir": os.path.basename(MAIN_DEPLOYMENT_KNOWLEDGE_DIR),
             "published_manifest": dep_manifest,
             "has_unpublished_changes": testing_reviews > dep_reviews or (
                 dep_manifest is not None and len(k.get("learned_patterns", [])) != dep_manifest.get("learned_patterns_count", 0)

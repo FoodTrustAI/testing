@@ -1,0 +1,8 @@
+# Local manifests may reference locally collected data and must not be committed by
+# accident. Keep the template, schema and documentation visible to Git.
+*
+!.gitignore
+!README.md
+!evaluation_manifest.template.csv
+!evaluation_manifest.schema.json
+!.gitkeep

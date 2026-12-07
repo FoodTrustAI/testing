@@ -1,0 +1,10 @@
+# Collected evaluation data is local-only and must not be committed accidentally.
+# Keep the directory structure and placeholders visible to Git.
+*
+!.gitignore
+!images/
+!images/.gitkeep
+!sensor/
+!sensor/.gitkeep
+!combined/
+!combined/.gitkeep

@@ -176,34 +176,55 @@
         .guide-table th, .guide-table td { padding: 6px 8px; border: 1px solid var(--border); font-size: 12px; }
         .guide-table th { background: #f6f8fa; font-weight: 600; text-align: left; color: var(--text-main); }
 
-        /* Agent & Human Review UI */
-        .score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-        .score-box { background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center; }
-        .score-box .label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; }
-        .score-box .val { font-size: 14px; font-weight: 700; font-family: var(--font-mono); margin-top: 2px; }
-        .step-list { list-style: none; font-family: var(--font-mono); font-size: 11px; color: var(--text-main); background: #f6f8fa; border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
-        .step-list li { margin-bottom: 4px; }
-        .step-list li:last-child { margin-bottom: 0; }
-        .pattern-card { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; background: #fafbfc; font-size: 12px; }
+        /* Status pills */
         .pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 600; }
         .pill-warn { background: #fff8c5; color: #9a6700; }
         .pill-ok { background: #dafbe1; color: #1a7f37; }
         .pill-info { background: #ddf4ff; color: #0969da; }
+
+        /* API v1 analysis panel */
+        .api-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+        .api-tab { width:auto; flex:1; min-width:90px; padding:7px 10px; font-size:12px; }
+        .api-tab.active { background:#0969da; color:#fff; border-color:#0969da; }
+        .api-pane { display:none; }
+        .api-pane.active { display:block; }
+        .api-note { font-size:12px; color:var(--text-muted); margin-bottom:10px; }
+        .api-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+        .api-actions .btn { width:auto; flex:1; min-width:150px; }
+        .api-status { display:none; margin-top:10px; padding:9px 10px; border-radius:6px; font-size:12px; white-space:pre-wrap; }
+        .api-status.info { display:block; background:#ddf4ff; color:#0969da; border:1px solid #b6e3ff; }
+        .api-status.error { display:block; background:#ffebe9; color:#cf222e; border:1px solid #ffc1c0; }
+        .api-status.warn { display:block; background:#fff8c5; color:#9a6700; border:1px solid #f4d27a; }
+        .api-status.success { display:block; background:#dafbe1; color:#1a7f37; border:1px solid #aceebb; }
+        .api-result { display:none; margin-top:12px; border:1px solid var(--border); border-radius:6px; overflow:hidden; background:#fff; }
+        .api-result.show { display:block; }
+        .api-result-head { padding:8px 12px; background:#f6f8fa; border-bottom:1px solid var(--border); font-weight:600; font-size:12px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+        .api-result-body { padding:12px; }
+        .api-kv { width:100%; border-collapse:collapse; margin-bottom:10px; }
+        .api-kv th,.api-kv td { padding:6px 8px; border-bottom:1px solid var(--border); font-size:12px; vertical-align:top; }
+        .api-kv th { width:38%; color:var(--text-muted); background:#f6f8fa; font-family:var(--font-ui); }
+        .api-kv td { font-family:var(--font-mono); word-break:break-word; }
+        .api-kv tr:last-child th,.api-kv tr:last-child td { border-bottom:none; }
+        .api-prob { margin-bottom:10px; }
+        .api-prob:last-child { margin-bottom:0; }
+        .api-prob-label { display:flex; justify-content:space-between; gap:8px; font-size:11px; font-family:var(--font-mono); margin-bottom:3px; }
+        .api-prob-track { height:10px; background:#eaecef; border-radius:3px; overflow:hidden; }
+        .api-prob-fill { height:100%; background:var(--primary); }
+        .api-subcard { border:1px solid var(--border); border-radius:6px; margin-top:10px; overflow:hidden; }
+        .api-subcard > .api-result-head { background:#fbfcfd; }
+        .api-list { margin:6px 0 0 18px; color:var(--text-muted); font-size:12px; }
+        .api-list li { margin-bottom:4px; }
+        .api-input { width:100%; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:13px; font-family:var(--font-ui); }
+        textarea.api-input { min-height:88px; resize:vertical; line-height:1.45; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <div class="header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap;">
+    <div class="header">
         <div>
-            <h1>FoodTrust: Testing & Agent Review Suite</h1>
-            <p>Testing Side (Port 5000) | MobileNetV2 + Optical + Verdict Agent + Human Learning</p>
-        </div>
-        <div style="display: flex; align-items: center; gap: 6px; margin-top: 4px;">
-            <span id="agent-header-badge" class="pill pill-info">🧠 Agent Loading...</span>
-            <button type="button" id="btn-open-qwen-cfg" style="background: #ffffff; border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 11px; cursor: pointer; font-weight: 500;">
-                ⚙️ Qwen3.5-9B Config
-            </button>
+            <h1>FoodTrust: Testing Suite</h1>
+            <p>Testing Side (Port 5000) | MobileNetV2 + Optical + Sensor Analysis</p>
         </div>
     </div>
 
@@ -330,13 +351,12 @@
         <div class="panel">
             <div class="panel-header">
                 <span>Red Chilli Assessment Telemetry</span>
-                <span id="res-review-pill" class="pill pill-info">Screening</span>
             </div>
             <div class="panel-body" style="padding: 0;">
                 <table>
                     <tbody>
                         <tr><th>Case ID</th><td id="res-case-id">--</td></tr>
-                        <tr><th>Agent Verdict</th><td id="res-class">--</td></tr>
+                        <tr><th>Prediction Result</th><td id="res-class">--</td></tr>
                         <tr><th>Authenticity Result</th><td id="res-authenticity">--</td></tr>
                         <tr><th>Confidence Score</th><td id="res-conf">--</td></tr>
                         <tr><th>System Decision</th><td id="res-action">--</td></tr>
@@ -349,68 +369,46 @@
             </div>
         </div>
 
-        <!-- Agent Reasoning & Model Breakdown -->
-        <div class="panel">
-            <div class="panel-header">
-                <span>🤖 Agent Calculation & Model Queries</span>
-                <span id="res-agent-backend" class="pill pill-info" style="font-size: 10px;">--</span>
-            </div>
-            <div class="panel-body">
-                <div class="score-grid">
-                    <div class="score-box"><div class="label">Optical R/G</div><div class="val" id="sc-opt">--</div></div>
-                    <div class="score-box"><div class="label">MobileNetV2</div><div class="val" id="sc-cnn">--</div></div>
-                    <div class="score-box"><div class="label">Memory Adj</div><div class="val" id="sc-mem">--</div></div>
-                    <div class="score-box"><div class="label">Verdict Score</div><div class="val" id="sc-tot">--</div></div>
-                </div>
-                <ul class="step-list" id="res-reasoning-steps">
-                    <li>Waiting for inference...</li>
-                </ul>
-                <div id="res-applied-patterns" style="margin-top: 8px; font-size: 11px; color: var(--text-muted);"></div>
-            </div>
-        </div>
-
-        <!-- Human Review System (Testing Side Closed-Loop Learning) -->
-        <div class="panel" id="human-review-panel">
-            <div class="panel-header">
-                <span>🧑‍⚖️ Human Review & Agent Feedback</span>
-                <span style="font-size: 11px; color: var(--text-muted); font-weight: normal;">Teaches new patterns</span>
-            </div>
-            <div class="panel-body">
-                <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
-                    Agent predictions can occasionally be wrong on edge lighting or unusual backgrounds. Confirm or correct this verdict so the Main Deployment agent remembers this pattern.
-                </p>
-
-                <div id="review-action-buttons" style="display: flex; gap: 8px;">
-                    <button type="button" class="btn" id="btn-confirm-verdict" style="flex: 1; font-size: 13px;">
-                        ✅ Confirm Agent Correct
-                    </button>
-                    <button type="button" class="btn btn-danger" id="btn-open-correction" style="flex: 1; font-size: 13px;">
-                        ✏️ Agent Wrong — Correct
-                    </button>
-                </div>
-
-                <div id="correction-form" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);">
-                    <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Select True Ground-Truth Label:</label>
-                    <select id="human-true-label" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; font-size: 13px;">
-                        <option value="Authentic Red Chilli">Authentic Red Chilli</option>
-                        <option value="Adulterated Red Chilli">Adulterated Red Chilli</option>
-                        <option value="Not Red Chilli">Not Red Chilli (Other Spice/Substance)</option>
-                        <option value="Undefined Object (Not Red Chilli)">Undefined Object (Non-Food)</option>
-                    </select>
-
-                    <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">What pattern should the Agent remember for the future?</label>
-                    <input type="text" id="human-note-input" placeholder="e.g. Dim kitchen LED lowered R/G slightly, powder is actually pure" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
-
-                    <button type="button" class="btn" id="btn-submit-correction" style="background: #0969da;">
-                        💾 Save Correction & Teach New Pattern
-                    </button>
-                </div>
-
-                <div id="review-feedback-banner" style="display: none; margin-top: 10px; padding: 10px; border-radius: 6px; font-size: 12px;"></div>
-            </div>
-        </div>
-        
         <button class="btn btn-secondary" onclick="resetUI()">Run New Test</button>
+    </div>
+
+    <!-- No-LLM API v1 Analysis Panel -->
+    <div class="panel" id="api-v1-panel" style="margin-top: 16px;">
+        <div class="panel-header">
+            <span>Model Analysis (No-LLM API v1)</span>
+            <span id="api-models-pill" class="pill pill-info">Checking models...</span>
+        </div>
+        <div class="panel-body">
+            <p class="api-note">Uses deterministic backend services: image model, sensor model, combined independent analysis, and local knowledge retrieval. No LLM is used.</p>
+            <div class="api-tabs" role="tablist" aria-label="Analysis mode">
+                <button type="button" class="btn btn-secondary btn-small api-tab active" data-api-tab="image">Image</button>
+                <button type="button" class="btn btn-secondary btn-small api-tab" data-api-tab="sensor">Sensor</button>
+                <button type="button" class="btn btn-secondary btn-small api-tab" data-api-tab="combined">Combined</button>
+                <button type="button" class="btn btn-secondary btn-small api-tab" data-api-tab="knowledge">Knowledge</button>
+            </div>
+            <div class="api-pane active" data-api-pane="image">
+                <p class="api-note">Uses the currently selected/captured image. Sends <code>multipart/form-data</code> to <code>/api/v1/image/analyze</code>.</p>
+                <div id="api-image-selected" class="api-note" style="margin-bottom:0;">No image selected yet. Use webcam, phone camera, or gallery above.</div>
+                <div class="api-actions"><button type="button" class="btn" id="btn-api-image">Run Image Analysis</button></div>
+            </div>
+            <div class="api-pane" data-api-pane="sensor">
+                <p class="api-note">Uses the Temp/Hum/Gas/Light values shown above (ESP32 live or Manual Input). Sends JSON to <code>/api/v1/sensor/analyze</code>.</p>
+                <div class="api-note" style="margin-bottom:0;">Required: temperature (&deg;C), humidity (%RH), gas (MQ-135 ADC), light (lux). Missing/invalid values are rejected.</div>
+                <div class="api-actions"><button type="button" class="btn" id="btn-api-sensor">Run Sensor Analysis</button></div>
+            </div>
+            <div class="api-pane" data-api-pane="combined">
+                <p class="api-note">Sends image + all four sensor values to <code>/api/v1/analyze</code>. Models run independently; no fused verdict is fabricated.</p>
+                <div class="api-actions"><button type="button" class="btn" id="btn-api-combined">Run Combined Analysis</button></div>
+            </div>
+            <div class="api-pane" data-api-pane="knowledge">
+                <p class="api-note">Ask a food/adulteration or project question. Sends JSON to <code>/api/v1/knowledge/query</code> (deterministic local retrieval, no LLM).</p>
+                <label for="api-knowledge-query" style="display:block; font-size:11px; font-weight:600; margin-bottom:4px;">Question</label>
+                <textarea id="api-knowledge-query" class="api-input" placeholder="e.g. What classes can the image model predict?"></textarea>
+                <div class="api-actions"><button type="button" class="btn" id="btn-api-knowledge">Ask Knowledge API</button></div>
+            </div>
+            <div id="api-status" class="api-status" aria-live="polite"></div>
+            <div id="api-result" class="api-result" aria-live="polite"></div>
+        </div>
     </div>
 
     <!-- ESP32 Sensor Dataset Builder (train_sensor.py CSV Format) -->
@@ -531,72 +529,6 @@
         </div>
     </details>
 
-    <!-- Persistent Learned Patterns & Main Deployment Sync Panel -->
-    <div class="panel" id="knowledge-panel" style="margin-top: 16px;">
-        <div class="panel-header">
-            <span>📚 Learned Patterns (Testing → Main Deployment)</span>
-            <span id="sync-status-pill" class="pill pill-info">Checking...</span>
-        </div>
-        <div class="panel-body">
-            <div class="score-grid" style="grid-template-columns: repeat(3, 1fr);">
-                <div class="score-box"><div class="label">Human Reviews</div><div class="val" id="kb-total-reviews">0</div></div>
-                <div class="score-box"><div class="label">Agent Accuracy</div><div class="val" id="kb-agent-acc">--</div></div>
-                <div class="score-box"><div class="label">Learned Patterns</div><div class="val" id="kb-pattern-count">0</div></div>
-            </div>
-
-            <div id="kb-thresholds-line" style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); margin-bottom: 10px;">
-                Active Boundary: Authentic R/G ≥ 2.70 | Gatekeeper Cutoff &gt; 0.40
-            </div>
-
-            <div id="learned-patterns-list" style="max-height: 220px; overflow-y: auto; margin-bottom: 12px;">
-                <p style="font-size: 12px; color: var(--text-muted);">No human corrections recorded yet. Test samples and submit reviews to teach new patterns.</p>
-            </div>
-
-            <button type="button" class="btn" id="btn-publish-deployment" style="background: #8250df;">
-                🚀 Publish Learned Patterns to Main Deployment
-            </button>
-            <div id="deploy-sync-msg" style="margin-top: 6px; font-size: 11px; color: var(--text-muted);">
-                Main Deployment Service reads published knowledge at <code>FoodTrust-deployed/deployment_knowledge/</code> (Port 5001).
-            </div>
-        </div>
-    </div>
-
-</div>
-
-<!-- Modal: Configure Qwen/Qwen3.5-9B Agent -->
-<div id="qwen-modal" class="modal-overlay">
-    <div class="modal-card">
-        <div class="modal-header">
-            <h3>🤖 Qwen/Qwen3.5-9B Agent Configuration</h3>
-            <button class="modal-close-btn" id="qwen-modal-close">&times;</button>
-        </div>
-        <div class="modal-body">
-            <div style="background: #fff8c5; border: 1px solid #d4a72c; border-radius: 6px; padding: 10px; font-size: 12px; margin-bottom: 12px;">
-                <strong>Hardware Notice:</strong> <span id="qwen-hw-note">Checking host hardware...</span><br>
-                Loading <code>Qwen/Qwen3.5-9B</code> raw PyTorch weights (~19.3 GB FP16) locally requires a 24 GB GPU (or ~8 GB+ for 4-bit Ollama). On this CPU laptop, use <strong>HuggingFace Inference Router (with HF_TOKEN)</strong>, an external <strong>Ollama / GPU vLLM server</strong>, or the built-in fast <strong>Local Neuro-Symbolic Reasoner</strong>.
-            </div>
-
-            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Agent Backend Mode:</label>
-            <select id="cfg-backend" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
-                <option value="auto">Auto (Use Qwen3.5-9B if configured, else Local Agent)</option>
-                <option value="huggingface_api">HuggingFace Inference Router (Qwen/Qwen3.5-9B Cloud)</option>
-                <option value="ollama">Ollama Server (Local/LAN GPU running qwen3.5:9b)</option>
-                <option value="openai_compatible">Custom OpenAI/vLLM Endpoint (Main GPU Server)</option>
-                <option value="local_only">Local Neuro-Symbolic Agent Only (Zero Latency Offline)</option>
-            </select>
-
-            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Model ID:</label>
-            <input type="text" id="cfg-model-id" value="Qwen/Qwen3.5-9B" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
-
-            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">HuggingFace / API Token (stored locally in gitignored .agent_secret.json):</label>
-            <input type="password" id="cfg-api-token" placeholder="hf_... (leave blank to keep existing or use Ollama)" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 12px;">
-
-            <label style="display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px;">Custom Endpoint URL (Optional — defaults to HF Router or localhost:11434):</label>
-            <input type="text" id="cfg-endpoint-url" placeholder="https://router.huggingface.co/v1/chat/completions" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 12px; font-size: 12px;">
-
-            <button type="button" class="btn" id="btn-save-qwen-cfg" style="background: #0969da;">Save Agent Configuration</button>
-        </div>
-    </div>
 </div>
 
 <!-- Modal: How to Connect ESP32 -->
@@ -688,7 +620,6 @@
     const videoWrapper = document.getElementById('video-wrapper');
     const liveVideo = document.getElementById('live-video');
     const previewWrapper = document.getElementById('preview-wrapper');
-    const previewImage = document.getElementById('preview');
     const loading = document.getElementById('loading');
     const resultsContainer = document.getElementById('results-container');
     const canvas = document.getElementById('canvas');
@@ -698,13 +629,6 @@
     const btnShowEspGuide = document.getElementById('btn-show-esp-guide');
     const modalCloseBtn = document.getElementById('modal-close-btn');
     const modalOkBtn = document.getElementById('modal-ok-btn');
-
-    const qwenModal = document.getElementById('qwen-modal');
-    const btnOpenQwenCfg = document.getElementById('btn-open-qwen-cfg');
-    const qwenModalClose = document.getElementById('qwen-modal-close');
-    const agentHeaderBadge = document.getElementById('agent-header-badge');
-
-    let latestPredictionData = null;
 
     // Telemetry Elements
     const btnReadEsp32 = document.getElementById('btn-read-esp32');
@@ -721,11 +645,8 @@
     btnShowEspGuide.addEventListener('click', () => { espModal.style.display = 'flex'; });
     modalCloseBtn.addEventListener('click', () => { espModal.style.display = 'none'; });
     modalOkBtn.addEventListener('click', () => { espModal.style.display = 'none'; });
-    btnOpenQwenCfg.addEventListener('click', () => { qwenModal.style.display = 'flex'; });
-    qwenModalClose.addEventListener('click', () => { qwenModal.style.display = 'none'; });
     window.addEventListener('click', (e) => {
         if (e.target === espModal) espModal.style.display = 'none';
-        if (e.target === qwenModal) qwenModal.style.display = 'none';
     });
 
     function resetUI() {
@@ -840,6 +761,7 @@
         // Convert canvas to a blob/file and upload
         canvas.toBlob((blob) => {
             const file = new File([blob], "live_capture.jpg", { type: "image/jpeg" });
+            setLastSelectedImage(file);
             
             // Show preview
             if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
@@ -879,7 +801,9 @@
 
     // --- 3. UPLOAD & INFERENCE LOGIC ---
     function uploadImage(file) {
+        if (loading.style.display === 'block') return;
         loading.style.display = 'block';
+        setLastSelectedImage(file);
         
         const formData = new FormData();
         formData.append("image", file);
@@ -899,7 +823,23 @@
             method: 'POST',
             body: formData
         })
-        .then(response => response.json())
+        .then(async response => {
+            const contentType = (response.headers.get('content-type') || '').toLowerCase();
+            let data = null;
+            if (contentType.includes('application/json')) {
+                data = await response.json();
+            } else {
+                const text = await response.text();
+                const looksLikeHtml = contentType.includes('text/html') || /<html[\s>]/i.test(text || '');
+                data = {
+                    error: looksLikeHtml
+                        ? ('Server returned an HTML error page (HTTP ' + response.status + ')')
+                        : (text ? text.slice(0, 200) : ('Request failed (' + response.status + ')'))
+                };
+            }
+            if (!response.ok && !data.error) data.error = data.message || ('Request failed (' + response.status + ')');
+            return data;
+        })
         .then(data => {
             loading.style.display = 'none';
             resultsContainer.style.display = 'block';
@@ -910,8 +850,7 @@
                 return;
             }
 
-            // Populate Telemetry
-            latestPredictionData = data;
+            // Populate Result Telemetry
             document.getElementById('res-case-id').innerText = data.case_id || '--';
 
             const classEl = document.getElementById('res-class');
@@ -934,51 +873,6 @@
                 actionEl.className = "text-danger";
                 document.getElementById('res-hash').innerText = data.blockchain_hash || "BLOCKED";
             }
-
-            // Populate Agent Calculation & Reasoning
-            const ag = data.agent || {};
-            const brk = ag.score_breakdown || {};
-            document.getElementById('res-agent-backend').innerText = ag.backend || 'local_neuro_symbolic';
-            document.getElementById('sc-opt').innerText = (brk.optical_score ?? '--') + '%';
-            document.getElementById('sc-cnn').innerText = (brk.cnn_score ?? '--') + '%';
-            const memVal = brk.memory_adjustment ?? 0;
-            document.getElementById('sc-mem').innerText = (memVal >= 0 ? '+' : '') + memVal;
-            document.getElementById('sc-tot').innerText = (brk.combined_verdict_score ?? '--');
-
-            const pillEl = document.getElementById('res-review-pill');
-            if (ag.needs_human_review) {
-                pillEl.innerText = '⚠️ Needs Human Review';
-                pillEl.className = 'pill pill-warn';
-            } else {
-                pillEl.innerText = '✅ High Certainty (Review Optional)';
-                pillEl.className = 'pill pill-ok';
-            }
-
-            const stepsEl = document.getElementById('res-reasoning-steps');
-            stepsEl.innerHTML = '';
-            (ag.reasoning_steps || []).forEach(st => {
-                const li = document.createElement('li');
-                li.innerText = st;
-                stepsEl.appendChild(li);
-            });
-
-            const patDiv = document.getElementById('res-applied-patterns');
-            if (ag.applied_patterns && ag.applied_patterns.length > 0) {
-                patDiv.innerHTML = '<strong>Applied Human Patterns:</strong> ' + ag.applied_patterns.join(', ');
-            } else if (ag.fallback_note) {
-                patDiv.innerText = ag.fallback_note;
-            } else {
-                patDiv.innerText = '';
-            }
-
-            // Reset Human Review UI state for this new case
-            document.getElementById('review-action-buttons').style.display = 'flex';
-            document.getElementById('correction-form').style.display = 'none';
-            document.getElementById('human-note-input').value = '';
-            const fbBanner = document.getElementById('review-feedback-banner');
-            fbBanner.style.display = 'none';
-            document.getElementById('human-true-label').value =
-                data.class === 'Authentic Red Chilli' ? 'Adulterated Red Chilli' : 'Authentic Red Chilli';
         })
         .catch(err => {
             loading.style.display = 'none';
@@ -1060,181 +954,7 @@
     // Initial passive poll
     fetchESP32Telemetry(false);
 
-    // --- 5. HUMAN REVIEW & PATTERN LEARNING ---
-    async function submitHumanReview(humanVerdict, humanNote) {
-        if (!latestPredictionData || !latestPredictionData.case_id) {
-            alert("No active test case to review.");
-            return;
-        }
-        try {
-            const res = await fetch('/review', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    case_id: latestPredictionData.case_id,
-                    human_verdict: humanVerdict,
-                    human_note: humanNote
-                })
-            });
-            const out = await res.json();
-            if (out.error) {
-                alert("Review error: " + out.error);
-                return;
-            }
-
-            document.getElementById('review-action-buttons').style.display = 'none';
-            document.getElementById('correction-form').style.display = 'none';
-            const fb = document.getElementById('review-feedback-banner');
-            fb.style.display = 'block';
-
-            if (out.was_agent_correct) {
-                fb.style.background = '#dafbe1';
-                fb.style.color = '#1a7f37';
-                fb.innerHTML = '<strong>✅ Confirmed!</strong> Agent judgment verified and added to experience memory.';
-            } else {
-                fb.style.background = '#ddf4ff';
-                fb.style.color = '#0969da';
-                const pat = out.learned_pattern || {};
-                fb.innerHTML = `<strong>🧠 New Pattern Learned (${pat.pattern_id || 'Updated'})!</strong><br>` +
-                    `${pat.trigger_condition || ''}<br>` +
-                    `<small>Click "Publish Learned Patterns to Main Deployment" below when ready to promote.</small>`;
-            }
-            refreshKnowledgeBase();
-        } catch (err) {
-            alert("Failed to save review: " + err.message);
-        }
-    }
-
-    document.getElementById('btn-confirm-verdict').addEventListener('click', () => {
-        if (latestPredictionData) {
-            submitHumanReview(latestPredictionData.class, "Confirmed accurate by human reviewer");
-        }
-    });
-
-    document.getElementById('btn-open-correction').addEventListener('click', () => {
-        document.getElementById('correction-form').style.display = 'block';
-    });
-
-    document.getElementById('btn-submit-correction').addEventListener('click', () => {
-        const trueLabel = document.getElementById('human-true-label').value;
-        const note = document.getElementById('human-note-input').value;
-        submitHumanReview(trueLabel, note);
-    });
-
-    // --- 6. KNOWLEDGE BASE & MAIN DEPLOYMENT SYNC ---
-    async function refreshKnowledgeBase() {
-        try {
-            const res = await fetch('/agent/knowledge');
-            const k = await res.json();
-            const stats = k.stats || {};
-            const th = k.thresholds || {};
-
-            document.getElementById('kb-total-reviews').innerText = stats.total_reviews ?? 0;
-            document.getElementById('kb-agent-acc').innerText =
-                stats.agent_accuracy_pct !== null && stats.agent_accuracy_pct !== undefined
-                    ? stats.agent_accuracy_pct + '%' : '--';
-            const patterns = k.learned_patterns || [];
-            document.getElementById('kb-pattern-count').innerText = patterns.length;
-
-            document.getElementById('kb-thresholds-line').innerText =
-                `Active Boundary: Authentic R/G >= ${th.rg_authentic_min} | Gatekeeper Cutoff > ${th.gk_reject_min} | Min Red >= ${th.min_red_channel}`;
-
-            const listEl = document.getElementById('learned-patterns-list');
-            if (patterns.length === 0) {
-                listEl.innerHTML = '<p style="font-size: 12px; color: var(--text-muted);">No human corrections recorded yet. Test samples and submit reviews to teach new patterns.</p>';
-            } else {
-                listEl.innerHTML = patterns.map(p => `
-                    <div class="pattern-card">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <strong>${p.pattern_id}: ${p.mistake_type}</strong>
-                            <button type="button" onclick="removePattern('${p.pattern_id}')" title="Delete pattern" style="background:none;border:none;color:#cf222e;cursor:pointer;font-weight:bold;">&times;</button>
-                        </div>
-                        <div style="color: var(--text-muted); font-size: 11px; margin-top: 2px;">${p.trigger_condition}</div>
-                        <div style="font-size: 11px; margin-top: 3px;"><em>Note:</em> ${p.human_note}</div>
-                    </div>
-                `).join('');
-            }
-
-            const syncPill = document.getElementById('sync-status-pill');
-            const syncInfo = k.deployment_sync || {};
-            if (syncInfo.has_unpublished_changes) {
-                syncPill.innerText = '⚠️ Unpublished Changes';
-                syncPill.className = 'pill pill-warn';
-            } else if (syncInfo.published_manifest) {
-                syncPill.innerText = '✅ Synced to Main';
-                syncPill.className = 'pill pill-ok';
-            } else {
-                syncPill.innerText = 'Not Yet Published';
-                syncPill.className = 'pill pill-info';
-            }
-        } catch (err) {
-            console.warn("Knowledge refresh failed:", err);
-        }
-    }
-
-    async function removePattern(patternId) {
-        if (!confirm(`Delete learned pattern ${patternId}?`)) return;
-        await fetch(`/agent/patterns/${patternId}`, { method: 'DELETE' });
-        refreshKnowledgeBase();
-    }
-
-    document.getElementById('btn-publish-deployment').addEventListener('click', async () => {
-        try {
-            const res = await fetch('/deploy/sync', { method: 'POST' });
-            const out = await res.json();
-            const m = out.manifest || {};
-            document.getElementById('deploy-sync-msg').innerHTML =
-                `<strong style="color:var(--success);">✅ Published to Main Deployment at ${m.published_at}!</strong> ` +
-                `(${m.learned_patterns_count} pattern(s), ${m.total_reviews} review(s) active on port 5001)`;
-            refreshKnowledgeBase();
-        } catch (err) {
-            alert("Publish failed: " + err.message);
-        }
-    });
-
-    // --- 7. QWEN/QWEN3.5-9B AGENT CONFIG ---
-    async function refreshAgentConfig() {
-        try {
-            const res = await fetch('/agent/config');
-            const cfg = await res.json();
-            document.getElementById('cfg-backend').value = cfg.backend || 'auto';
-            document.getElementById('cfg-model-id').value = cfg.model_id || 'Qwen/Qwen3.5-9B';
-            document.getElementById('cfg-endpoint-url').value = cfg.endpoint_url || '';
-            document.getElementById('qwen-hw-note').innerText =
-                (cfg.hardware_reality && cfg.hardware_reality.note) || 'CPU host';
-
-            if (cfg.resolved_mode && cfg.resolved_mode !== 'local_neuro_symbolic') {
-                agentHeaderBadge.innerText = '🟢 ' + cfg.resolved_mode;
-                agentHeaderBadge.className = 'pill pill-ok';
-            } else {
-                agentHeaderBadge.innerText = '🧠 Agent: Local Reasoner (Qwen3.5 Ready)';
-                agentHeaderBadge.className = 'pill pill-info';
-            }
-        } catch (err) {
-            console.warn("Agent config fetch error:", err);
-        }
-    }
-
-    document.getElementById('btn-save-qwen-cfg').addEventListener('click', async () => {
-        const body = {
-            backend: document.getElementById('cfg-backend').value,
-            model_id: document.getElementById('cfg-model-id').value,
-            endpoint_url: document.getElementById('cfg-endpoint-url').value,
-        };
-        const tok = document.getElementById('cfg-api-token').value.trim();
-        if (tok) body.api_token = tok;
-
-        await fetch('/agent/config', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-        document.getElementById('cfg-api-token').value = '';
-        qwenModal.style.display = 'none';
-        refreshAgentConfig();
-    });
-
-    // --- 8. ESP32 SENSOR DATASET BUILDER (0%-100% Graded + Timed N-Reading Averaging) ---
+    // --- 5. ESP32 SENSOR DATASET BUILDER (0%-100% Graded + Timed N-Reading Averaging) ---
     let sdBaselineAdc = 0;
     let sdWebSerialPort = null;
     let sdWebSerialReader = null;
@@ -1265,6 +985,12 @@
     const btnSdWebSerial = document.getElementById('btn-sd-webserial');
     const sensorFieldIds = ['sensor-temp', 'sensor-hum', 'sensor-gas', 'sensor-light'];
 
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+    }
+
     function setSdFeedback(msg, isWarn) {
         sdFeedback.style.display = 'block';
         sdFeedback.style.background = isWarn ? '#ffebe9' : '#dafbe1';
@@ -1275,7 +1001,8 @@
     function resolvedSdConfig() {
         let food = sdFoodSel.value;
         if (food === '__other__') {
-            food = (sdCustomFood.value || '').trim().replace(/\s+/g, '_') || 'Custom_Food';
+            food = (sdCustomFood.value || '').trim().replace(/\s+/g, '_')
+                .replace(/[^A-Za-z0-9_]/g, '_').replace(/^_+|_+$/g, '') || 'Custom_Food';
         }
         const pct = Math.max(0, Math.min(100, Number(sdPctSel.value || 0)));
         const lbl = pct === 0 ? 'Authentic' : 'Adulterated';
@@ -1411,7 +1138,7 @@
         }
         sdBaselineAdc = gasVal;
         sdBaselineBadge.innerText = 'Air Base: ' + gasVal.toFixed(0) + ' ADC';
-        setSdFeedback(`Saved clean-air MQ-135 baseline = <strong>${gasVal.toFixed(0)} ADC</strong>.`, false);
+        setSdFeedback(`Saved clean-air MQ-135 baseline = <strong>${escapeHtml(gasVal.toFixed(0))} ADC</strong>.`, false);
     });
 
     function renderSensorDataset(data) {
@@ -1423,7 +1150,7 @@
 
         const gradeMap = data.stats_by_grade || data.stats_by_class || {};
         const chips = Object.entries(gradeMap).map(([cls, n]) =>
-            `<span class="pill pill-info" style="font-family:var(--font-mono);">${cls}: ${n}</span>`
+            `<span class="pill pill-info" style="font-family:var(--font-mono);">${escapeHtml(cls)}: ${escapeHtml(n)}</span>`
         ).join('');
         document.getElementById('sd-class-chips').innerHTML = chips;
 
@@ -1435,14 +1162,14 @@
         }
         tbody.innerHTML = rows.slice(0, 8).map(r => `
             <tr>
-                <td>${r.sample_id}</td>
-                <td><strong class="${Number(r.adulteration_pct) === 0 ? 'text-success' : 'text-danger'}">${r.graded_label || r.target_class} (${r.adulteration_pct}%)</strong></td>
-                <td>${r.readings_averaged || 1}</td>
-                <td>${r.temperature}</td>
-                <td>${r.humidity}</td>
-                <td>${r.gas}</td>
-                <td>${r.light}</td>
-                <td>${r.delta_gas}</td>
+                <td>${escapeHtml(r.sample_id)}</td>
+                <td><strong class="${Number(r.adulteration_pct) === 0 ? 'text-success' : 'text-danger'}">${escapeHtml(r.graded_label || r.target_class)} (${escapeHtml(r.adulteration_pct)}%)</strong></td>
+                <td>${escapeHtml(r.readings_averaged || 1)}</td>
+                <td>${escapeHtml(r.temperature)}</td>
+                <td>${escapeHtml(r.humidity)}</td>
+                <td>${escapeHtml(r.gas)}</td>
+                <td>${escapeHtml(r.light)}</td>
+                <td>${escapeHtml(r.delta_gas)}</td>
             </tr>
         `).join('');
     }
@@ -1463,9 +1190,12 @@
             const avgG = (buf.reduce((s, r) => s + r.gas, 0) / buf.length).toFixed(2);
             const avgL = (buf.reduce((s, r) => s + r.light, 0) / buf.length).toFixed(2);
             sdSessionAvg.innerText = `Running Avg (${buf.length}/${totalTarget}): Temp=${avgT}°C | Hum=${avgH}% | Gas=${avgG} | Light=${avgL} lux`;
-            sdSessionLog.innerHTML = buf.map((r, idx) =>
-                `#${idx + 1}: T=${r.temperature}, H=${r.humidity}, G=${r.gas}, L=${r.light}`
-            ).join('<br>');
+            sdSessionLog.innerHTML = '';
+            buf.forEach((r, idx) => {
+                const line = document.createElement('div');
+                line.textContent = `#${idx + 1}: T=${r.temperature}, H=${r.humidity}, G=${r.gas}, L=${r.light}`;
+                sdSessionLog.appendChild(line);
+            });
         } else {
             sdSessionAvg.innerText = 'Running Avg: --';
             sdSessionLog.innerHTML = '';
@@ -1530,7 +1260,7 @@
         renderSensorDataset(out);
         const row0 = (out.added && out.added[0]) || {};
         setSdFeedback(
-            `Saved <strong>1 averaged row</strong> (<code>${cfg.graded_label}</code> · avg of ${readingsBuf.length} readings: Temp=${row0.temperature}, Hum=${row0.humidity}, Gas=${row0.gas}, Light=${row0.light}) to <code>sensor_data.csv</code>.`,
+            `Saved <strong>1 averaged row</strong> (<code>${escapeHtml(cfg.graded_label)}</code> · avg of ${readingsBuf.length} readings: Temp=${escapeHtml(row0.temperature)}, Hum=${escapeHtml(row0.humidity)}, Gas=${escapeHtml(row0.gas)}, Light=${escapeHtml(row0.light)}) to <code>sensor_data.csv</code>.`,
             false
         );
     }
@@ -1572,7 +1302,7 @@
                 await commitAveragedSample(copy, cfg, pkt.source);
                 sdSessionBox.style.display = 'none';
             } catch (err) {
-                setSdFeedback(err.message, true);
+                setSdFeedback(escapeHtml(err.message), true);
             }
         }
     });
@@ -1636,7 +1366,7 @@
                 sdSessionBox.style.display = 'none';
             }
         } catch (err) {
-            setSdFeedback(err.message, true);
+            setSdFeedback(escapeHtml(err.message), true);
         } finally {
             sdBusy = false;
             sdCancelFlag = false;
@@ -1650,7 +1380,7 @@
         const res = await fetch('/sensor/dataset/undo', { method: 'POST' });
         const out = await res.json();
         renderSensorDataset(out);
-        setSdFeedback(out.removed ? `Removed last sample <code>${out.removed.sample_id}</code>.` : 'Dataset empty.', false);
+        setSdFeedback(out.removed ? `Removed last sample <code>${escapeHtml(out.removed.sample_id)}</code>.` : 'Dataset empty.', false);
     });
 
     document.getElementById('btn-sd-clear').addEventListener('click', async () => {
@@ -1661,9 +1391,291 @@
         setSdFeedback('Cleared sensor_data.csv.', false);
     });
 
+    // --- 6. NO-LLM API v1 INTEGRATION ---
+    let lastSelectedImageFile = null;
+    let lastSelectedImageName = '';
+    let apiBusy = false;
+
+    function setLastSelectedImage(file) {
+        if (!file) return;
+        lastSelectedImageFile = file;
+        lastSelectedImageName = file.name || 'selected-image';
+        const label = document.getElementById('api-image-selected');
+        if (label) {
+            const sizeKb = file.size ? (Math.round(file.size / 102.4) / 10) : null;
+            label.textContent = 'Selected image: ' + lastSelectedImageName + (sizeKb !== null ? ' (' + sizeKb + ' KB)' : '') + '.';
+        }
+    }
+
+    function setApiStatus(message, kind) {
+        const el = document.getElementById('api-status');
+        if (!el) return;
+        if (!message) { el.className = 'api-status'; el.style.display = 'none'; el.textContent = ''; return; }
+        el.className = 'api-status ' + (kind || 'info');
+        el.textContent = message;
+        el.style.display = 'block';
+    }
+
+    function clearApiResult() {
+        const el = document.getElementById('api-result');
+        if (!el) return;
+        el.innerHTML = '';
+        el.className = 'api-result';
+    }
+
+    function pct(value) {
+        const n = Number(value);
+        return Number.isFinite(n) ? (n * 100).toFixed(2) + '%' : '--';
+    }
+    function safeText(value, fallback) {
+        return (value === null || value === undefined || value === '') ? (fallback || '--') : String(value);
+    }
+    function renderList(items) {
+        if (!Array.isArray(items) || !items.length) return '';
+        return '<ul class="api-list">' + items.map(item => '<li>' + escapeHtml(String(item)) + '</li>').join('') + '</ul>';
+    }
+    function renderKv(rows) {
+        const body = rows.filter(Boolean).map(row => '<tr><th>' + escapeHtml(row[0]) + '</th><td>' + row[1] + '</td></tr>').join('');
+        return '<table class="api-kv"><tbody>' + body + '</tbody></table>';
+    }
+    function renderProbabilityBars(probabilities) {
+        const entries = Object.entries(probabilities || {});
+        if (!entries.length) return '<div class="api-note" style="margin:0;">No probabilities returned.</div>';
+        return entries.map(([label, value]) => {
+            const n = Number(value);
+            const width = Number.isFinite(n) ? Math.max(0, Math.min(100, n * 100)) : 0;
+            return '<div class="api-prob"><div class="api-prob-label"><span>' + escapeHtml(label) + '</span><span>' + pct(value) + '</span></div>'
+                + '<div class="api-prob-track"><div class="api-prob-fill" style="width:' + width.toFixed(2) + '%"></div></div></div>';
+        }).join('');
+    }
+    function renderLimitations(items) {
+        if (!Array.isArray(items) || !items.length) return '';
+        return '<div class="api-subcard"><div class="api-result-head"><span>Limitations</span></div><div class="api-result-body">' + renderList(items) + '</div></div>';
+    }
+    function renderImageResult(result, title) {
+        if (!result || typeof result !== 'object') return '';
+        const rows = [
+            ['Predicted class', escapeHtml(safeText(result.predicted_class))],
+            ['Confidence', escapeHtml(pct(result.confidence))],
+            ['Model type', escapeHtml(safeText(result.model_type))],
+            ['Input', escapeHtml([result.input && result.input.format, result.input && (result.input.width + 'x' + result.input.height), result.input && result.input.model_input].filter(Boolean).join(' | '))]
+        ];
+        return '<div class="api-subcard"><div class="api-result-head"><span>' + escapeHtml(title || 'Image model') + '</span><span class="pill pill-info">actual model output</span></div><div class="api-result-body">'
+            + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 8px 0;">Class probabilities</div>' + renderProbabilityBars(result.probabilities || {}) + renderLimitations(result.limitations) + '</div></div>';
+    }
+    function renderSensorResult(result, title) {
+        if (!result || typeof result !== 'object') return '';
+        const features = result.features || {};
+        const units = result.units || {};
+        const rows = [
+            ['Predicted class', escapeHtml(safeText(result.predicted_class))],
+            ['Confidence', escapeHtml(pct(result.confidence))],
+            ['Model type', escapeHtml(safeText(result.model_type))],
+            ['Feature order', escapeHtml(Array.isArray(result.feature_order) ? result.feature_order.join(', ') : '--')],
+            ['Unit conversion', escapeHtml(result.unit_conversion_applied ? 'applied' : 'not applied')]
+        ];
+        const featureRows = Object.keys(features).map(key => [key, escapeHtml(String(features[key]) + (units[key] ? ' ' + units[key] : ''))]);
+        return '<div class="api-subcard"><div class="api-result-head"><span>' + escapeHtml(title || 'Sensor model') + '</span><span class="pill pill-info">actual model output</span></div><div class="api-result-body">'
+            + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 8px 0;">Class probabilities</div>' + renderProbabilityBars(result.probabilities || {})
+            + (featureRows.length ? '<div style="font-size:12px;font-weight:600;margin:12px 0 8px 0;">Validated sensor input</div>' + renderKv(featureRows) : '')
+            + renderLimitations(result.limitations) + '</div></div>';
+    }
+    function renderKnowledgeResult(result) {
+        const knowledge = result && result.knowledge ? result.knowledge : result;
+        if (!knowledge || typeof knowledge !== 'object') return '';
+        const rows = [['Status', escapeHtml(safeText(knowledge.status))], ['Query', escapeHtml(safeText(knowledge.query))], ['Retrieval', 'Deterministic local lexical retrieval (no LLM)']];
+        let out = '<div class="api-subcard"><div class="api-result-head"><span>Knowledge result</span><span class="pill pill-ok">no LLM</span></div><div class="api-result-body">'
+            + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Answer</div><div style="font-size:13px;line-height:1.6;margin-bottom:10px;">' + escapeHtml(safeText(knowledge.answer, 'No answer returned.')) + '</div>';
+        const matches = Array.isArray(knowledge.matches) ? knowledge.matches : [];
+        if (matches.length) {
+            out += '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Matched entries</div>';
+            out += matches.map(match => {
+                const meta = [match.type, match.score !== undefined ? 'score ' + match.score : null, match.confidence !== undefined ? 'confidence ' + match.confidence : null].filter(Boolean).join(' | ');
+                const sources = Array.isArray(match.sources) && match.sources.length ? '<div class="api-note" style="margin:8px 0 0 0;"><strong>Sources:</strong> ' + escapeHtml(match.sources.join(', ')) + '</div>' : '';
+                const limits = Array.isArray(match.limitations) && match.limitations.length ? '<div class="api-note" style="margin:6px 0 0 0;"><strong>Limitations:</strong> ' + escapeHtml(match.limitations.join(' ')) + '</div>' : '';
+                return '<div style="border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px;background:#fbfcfd;">'
+                    + '<div style="font-weight:600;font-size:12px;margin-bottom:2px;">' + escapeHtml(safeText(match.title || match.id)) + '</div>'
+                    + (meta ? '<div class="api-note" style="margin:0 0 6px 0;">' + escapeHtml(meta) + '</div>' : '')
+                    + '<div style="font-size:12px;line-height:1.55;">' + escapeHtml(safeText(match.answer)) + '</div>' + sources + limits + '</div>';
+            }).join('');
+        }
+        const suggestions = Array.isArray(knowledge.suggestions) ? knowledge.suggestions : [];
+        if (suggestions.length) out += '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Suggestions</div>' + renderList(suggestions);
+        return out + '</div></div>';
+    }
+    function renderClarification(data) {
+        const routing = data.routing || {};
+        const rows = [['Status', escapeHtml(safeText(data.status, 'clarification'))], ['Intent', escapeHtml(safeText(routing.intent || data.detected_intent))], ['Reason', escapeHtml(safeText(routing.reason))]];
+        let out = '<div class="api-subcard"><div class="api-result-head"><span>Clarification needed</span><span class="pill pill-warn">no model run</span></div><div class="api-result-body">'
+            + renderKv(rows) + '<div style="font-size:13px;line-height:1.6;margin-bottom:10px;">' + escapeHtml(safeText(data.message, 'Please provide the required input.')) + '</div>';
+        if (Array.isArray(data.missing_sensor_fields) && data.missing_sensor_fields.length) out += '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Missing sensor fields</div>' + renderList(data.missing_sensor_fields);
+        if (Array.isArray(data.sensor_errors) && data.sensor_errors.length) out += '<div style="font-size:12px;font-weight:600;margin:10px 0 6px 0;">Sensor validation errors</div>' + renderList(data.sensor_errors);
+        if (Array.isArray(data.examples) && data.examples.length) out += '<div style="font-size:12px;font-weight:600;margin:10px 0 6px 0;">Examples</div>' + renderList(data.examples);
+        return out + '</div></div>';
+    }
+    function renderApiEnvelope(body, httpStatus) {
+        const el = document.getElementById('api-result');
+        if (!el) return;
+        const data = (body && body.data) ? body.data : {};
+        const warnings = Array.isArray(body && body.warnings) ? body.warnings : [];
+        const routing = data.routing || {};
+        const summaryRows = [['HTTP status', escapeHtml(String(httpStatus))], ['ok', escapeHtml(String(Boolean(body && body.ok)))], ['service', escapeHtml(safeText(body && body.service))], ['request_id', escapeHtml(safeText(body && body.request_id))]];
+        if (routing && routing.service) {
+            summaryRows.push(['routing', escapeHtml(safeText(routing.service) + (routing.intent ? ' (' + routing.intent + ')' : ''))]);
+            summaryRows.push(['reason', escapeHtml(safeText(routing.reason))]);
+        }
+        let html = '<div class="api-result-head"><span>API response</span><span class="pill ' + ((body && body.ok) ? 'pill-ok' : 'pill-warn') + '">' + escapeHtml(safeText(body && body.service, 'api')) + '</span></div><div class="api-result-body">' + renderKv(summaryRows);
+        if (warnings.length) html += '<div class="api-subcard"><div class="api-result-head"><span>Warnings</span></div><div class="api-result-body">' + renderList(warnings) + '</div></div>';
+        if (body && body.error) {
+            const err = body.error || {};
+            const detailRows = [];
+            if (err.details && typeof err.details === 'object') {
+                Object.entries(err.details).forEach(([k, v]) => detailRows.push([k, escapeHtml(Array.isArray(v) ? v.join(', ') : (typeof v === 'object' ? JSON.stringify(v) : String(v)))]));
+            }
+            html += '<div class="api-subcard"><div class="api-result-head"><span>Error</span><span class="pill pill-warn">' + escapeHtml(safeText(err.code, 'error')) + '</span></div><div class="api-result-body"><div style="font-size:13px;color:#cf222e;line-height:1.5;">' + escapeHtml(safeText(err.message, 'Request failed.')) + '</div>' + (detailRows.length ? renderKv(detailRows) : '') + '</div></div>';
+        }
+        if (data && data.status === 'clarification') html += renderClarification(data);
+        if (data && data.knowledge) html += renderKnowledgeResult(data); else if (body && body.service === 'knowledge' && data && data.answer) html += renderKnowledgeResult(data);
+        if (data && data.image) html += renderImageResult(data.image, 'Image model'); else if (body && body.service === 'image' && data && data.predicted_class) html += renderImageResult(data, 'Image model');
+        if (data && data.sensor) html += renderSensorResult(data.sensor, 'Sensor model'); else if (body && body.service === 'sensor' && data && data.predicted_class) html += renderSensorResult(data, 'Sensor model');
+        if (data && (data.image || data.sensor) && (data.agreement || data.combined_note || data.status === 'partial')) {
+            const rows = [];
+            if (data.status) rows.push(['Combined status', escapeHtml(safeText(data.status))]);
+            if (data.agreement) rows.push(['Agreement', escapeHtml(safeText(data.agreement))]);
+            if (data.combined_note) rows.push(['Note', escapeHtml(safeText(data.combined_note))]);
+            if (data.failed_service) rows.push(['Failed service', escapeHtml(safeText(data.failed_service))]);
+            html += '<div class="api-subcard"><div class="api-result-head"><span>Combined summary</span></div><div class="api-result-body">' + renderKv(rows) + renderLimitations(data.limitations) + '</div></div>';
+        }
+        html += '</div>';
+        el.innerHTML = html;
+        el.className = 'api-result show';
+    }
+
+    async function apiFetchJson(url, options) {
+        const response = await fetch(url, options);
+        const contentType = (response.headers.get('content-type') || '').toLowerCase();
+        let body = null;
+        if (contentType.includes('application/json')) {
+            body = await response.json();
+        } else {
+            const text = await response.text();
+            const looksLikeHtml = contentType.includes('text/html') || /<html[\s>]/i.test(text || '');
+            const message = looksLikeHtml
+                ? 'Server returned an HTML error page (HTTP ' + response.status + ').'
+                : (text ? text.slice(0, 300) : 'Server returned an empty non-JSON response (HTTP ' + response.status + ').');
+            body = { ok: false, service: 'api', request_id: null, data: null, warnings: [], error: { code: 'invalid_response', message: message } };
+        }
+        return { response, body };
+    }
+    function getSensorPayload() {
+        const read = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+        const payload = { temperature: read('sensor-temp'), humidity: read('sensor-hum'), gas: read('sensor-gas'), light: read('sensor-light') };
+        const missing = Object.entries(payload).filter(([, v]) => v === '').map(([k]) => k);
+        return { payload, missing };
+    }
+    function setApiBusy(isBusy) {
+        apiBusy = isBusy;
+        ['btn-api-image', 'btn-api-sensor', 'btn-api-combined', 'btn-api-knowledge'].forEach(id => { const btn = document.getElementById(id); if (btn) btn.disabled = isBusy; });
+    }
+    async function runImageAnalysis() {
+        if (apiBusy) return;
+        if (!lastSelectedImageFile) { setApiStatus('Select or capture an image first.', 'warn'); return; }
+        setApiBusy(true); setApiStatus('Running image analysis...', 'info'); clearApiResult();
+        try {
+            const form = new FormData();
+            form.append('image', lastSelectedImageFile, lastSelectedImageName || 'image.jpg');
+            const { response, body } = await apiFetchJson('/api/v1/image/analyze', { method: 'POST', body: form });
+            renderApiEnvelope(body, response.status);
+            setApiStatus((response.ok && body && body.ok) ? 'Image analysis completed.' : ((body && body.error && body.error.message) || 'Image analysis failed.'), (response.ok && body && body.ok) ? 'success' : 'error');
+        } catch (err) { setApiStatus('Network error during image analysis: ' + (err && err.message ? err.message : String(err)), 'error'); }
+        finally { setApiBusy(false); }
+    }
+    async function runSensorAnalysis() {
+        if (apiBusy) return;
+        const { payload, missing } = getSensorPayload();
+        if (missing.length) { setApiStatus('Missing sensor fields: ' + missing.join(', ') + '. Fill all four values or enable Manual Input.', 'warn'); clearApiResult(); return; }
+        setApiBusy(true); setApiStatus('Running sensor analysis...', 'info'); clearApiResult();
+        try {
+            const { response, body } = await apiFetchJson('/api/v1/sensor/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            renderApiEnvelope(body, response.status);
+            setApiStatus((response.ok && body && body.ok) ? 'Sensor analysis completed.' : ((body && body.error && body.error.message) || 'Sensor analysis failed.'), (response.ok && body && body.ok) ? 'success' : 'error');
+        } catch (err) { setApiStatus('Network error during sensor analysis: ' + (err && err.message ? err.message : String(err)), 'error'); }
+        finally { setApiBusy(false); }
+    }
+    async function runCombinedAnalysis() {
+        if (apiBusy) return;
+        if (!lastSelectedImageFile) { setApiStatus('Select or capture an image first for combined analysis.', 'warn'); return; }
+        const { payload, missing } = getSensorPayload();
+        if (missing.length) { setApiStatus('Combined analysis needs all four sensor values. Missing: ' + missing.join(', ') + '.', 'warn'); clearApiResult(); return; }
+        setApiBusy(true); setApiStatus('Running combined analysis (image + sensor, independently)...', 'info'); clearApiResult();
+        try {
+            const form = new FormData();
+            form.append('image', lastSelectedImageFile, lastSelectedImageName || 'image.jpg');
+            form.append('temperature', payload.temperature); form.append('humidity', payload.humidity); form.append('gas', payload.gas); form.append('light', payload.light);
+            const { response, body } = await apiFetchJson('/api/v1/analyze', { method: 'POST', body: form });
+            renderApiEnvelope(body, response.status);
+            if (body && body.status === 'partial') setApiStatus((body.error && body.error.message) || 'Combined analysis partially completed.', 'warn');
+            else setApiStatus((response.ok && body && body.ok) ? 'Combined analysis completed.' : ((body && body.error && body.error.message) || 'Combined analysis failed.'), (response.ok && body && body.ok) ? 'success' : 'error');
+        } catch (err) { setApiStatus('Network error during combined analysis: ' + (err && err.message ? err.message : String(err)), 'error'); }
+        finally { setApiBusy(false); }
+    }
+    async function runKnowledgeQuery() {
+        if (apiBusy) return;
+        const input = document.getElementById('api-knowledge-query');
+        const query = input ? input.value.trim() : '';
+        if (!query) { setApiStatus('Enter a question first.', 'warn'); return; }
+        setApiBusy(true); setApiStatus('Querying local knowledge base...', 'info'); clearApiResult();
+        try {
+            const { response, body } = await apiFetchJson('/api/v1/knowledge/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: query }) });
+            renderApiEnvelope(body, response.status);
+            if (response.ok && body && body.ok) {
+                const status = (body.data && body.data.status) || 'ok';
+                setApiStatus('Knowledge query completed (' + status + ').', status === 'matched' ? 'success' : 'warn');
+            } else {
+                setApiStatus((body && body.error && body.error.message) || 'Knowledge query failed.', 'error');
+            }
+        } catch (err) { setApiStatus('Network error during knowledge query: ' + (err && err.message ? err.message : String(err)), 'error'); }
+        finally { setApiBusy(false); }
+    }
+
+    function initApiPanel() {
+        document.querySelectorAll('[data-api-tab]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const tab = btn.getAttribute('data-api-tab');
+                document.querySelectorAll('[data-api-tab]').forEach(b => b.classList.toggle('active', b === btn));
+                document.querySelectorAll('[data-api-pane]').forEach(pane => pane.classList.toggle('active', pane.getAttribute('data-api-pane') === tab));
+            });
+        });
+        const byId = (id) => document.getElementById(id);
+        const imageBtn = byId('btn-api-image'); if (imageBtn) imageBtn.addEventListener('click', runImageAnalysis);
+        const sensorBtn = byId('btn-api-sensor'); if (sensorBtn) sensorBtn.addEventListener('click', runSensorAnalysis);
+        const combinedBtn = byId('btn-api-combined'); if (combinedBtn) combinedBtn.addEventListener('click', runCombinedAnalysis);
+        const knowledgeBtn = byId('btn-api-knowledge'); if (knowledgeBtn) knowledgeBtn.addEventListener('click', runKnowledgeQuery);
+        const queryInput = byId('api-knowledge-query');
+        if (queryInput) queryInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runKnowledgeQuery(); } });
+    }
+
+    async function refreshModelStatus() {
+        const pill = document.getElementById('api-models-pill');
+        if (!pill) return;
+        try {
+            const { response, body } = await apiFetchJson('/api/v1/models/status', { method: 'GET' });
+            if (!response.ok || !body || !body.ok) { pill.className = 'pill pill-warn'; pill.textContent = 'Status unavailable'; return; }
+            const imageOk = body.data && body.data.image && body.data.image.available;
+            const sensorOk = body.data && body.data.sensor && body.data.sensor.available;
+            pill.className = (imageOk && sensorOk) ? 'pill pill-ok' : 'pill pill-warn';
+            pill.textContent = 'Image: ' + (imageOk ? 'ready' : 'unavailable') + ' | Sensor: ' + (sensorOk ? 'ready' : 'unavailable');
+        } catch (e) { pill.className = 'pill pill-warn'; pill.textContent = 'Status unavailable'; }
+    }
+
+    // Hook existing selection flow (keeps legacy /predict behavior).
+    const _originalHandleSelectedFile = handleSelectedFile;
+    handleSelectedFile = function(file) { setLastSelectedImage(file); return _originalHandleSelectedFile(file); };
+
+    initApiPanel();
+    refreshModelStatus();
+
     updateSdLabels();
-    refreshKnowledgeBase();
-    refreshAgentConfig();
     refreshSensorDataset();
 
 </script>

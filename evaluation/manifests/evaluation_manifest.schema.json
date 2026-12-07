@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://foodtrust.local/evaluation/evaluation_manifest.schema.json",
+  "title": "AI-FoodTrust evaluation manifest row",
+  "description": "Logical schema for one CSV manifest row after CSV parsing. Blank optional fields are represented as null. The executable validator is evaluation/validate_datasets.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dataset_type",
+    "sample_id",
+    "physical_sample_id",
+    "ground_truth_label",
+    "food_type",
+    "source",
+    "collection_date",
+    "verification_method",
+    "split"
+  ],
+  "properties": {
+    "dataset_type": {
+      "type": "string",
+      "enum": ["image", "sensor", "combined"],
+      "description": "Identifies which dataset family the row belongs to."
+    },
+    "sample_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique row identifier across all evaluation manifests."
+    },
+    "physical_sample_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the physical sample/batch. Must not appear in more than one split."
+    },
+    "image_path": {
+      "type": ["string", "null"],
+      "description": "Path relative to evaluation/data. Required for image and combined rows; null for sensor rows."
+    },
+    "temperature": {
+      "type": ["number", "null"],
+      "description": "Temperature in Celsius. Required for sensor and combined rows; null for image rows."
+    },
+    "humidity": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Relative humidity in percent. Required for sensor and combined rows; null for image rows."
+    },
+    "gas": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Raw MQ-135 ADC value. Required for sensor and combined rows; null for image rows."
+    },
+    "light": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Illuminance in lux (BH1750). Required for sensor and combined rows; null for image rows."
+    },
+    "ground_truth_label": {
+      "type": "string",
+      "description": "Canonical label. Image rows use the four image classes; sensor rows use the two red-chilli classes; combined rows use a red-chilli class because the sensor artifact has no turmeric head."
+    },
+    "food_type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Food type, e.g. Red Chilli or Turmeric. Must be consistent with the label prefix."
+    },
+    "adulteration_level": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Verified adulteration percentage when known; null/blank when not verified."
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Collection source or institution."
+    },
+    "collection_date": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO date (YYYY-MM-DD) or ISO datetime."
+    },
+    "verification_method": {
+      "type": "string",
+      "minLength": 1,
+      "description": "How the label was verified, e.g. known adulteration percentage, lab analysis, expert review."
+    },
+    "split": {
+      "type": "string",
+      "enum": ["train", "validation", "test"],
+      "description": "Dataset split. A physical sample may appear only in one split."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"dataset_type": {"const": "image"}},
+        "required": ["dataset_type"]
+      },
+      "then": {
+        "required": ["image_path"],
+        "properties": {
+          "image_path": {"type": "string", "minLength": 1},
+          "temperature": {"type": "null"},
+          "humidity": {"type": "null"},
+          "gas": {"type": "null"},
+          "light": {"type": "null"},
+          "ground_truth_label": {
+            "enum": [
+              "Red_Chilli_Adulterated",
+              "Red_Chilli_Authentic",
+              "Turmeric_Adulterated",
+              "Turmeric_Authentic"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"dataset_type": {"const": "sensor"}},
+        "required": ["dataset_type"]
+      },
+      "then": {
+        "required": ["temperature", "humidity", "gas", "light"],
+        "properties": {
+          "image_path": {"type": "null"},
+          "temperature": {"type": "number"},
+          "humidity": {"type": "number"},
+          "gas": {"type": "number"},
+          "light": {"type": "number"},
+          "ground_truth_label": {
+            "enum": ["Red_Chilli_Adulterated", "Red_Chilli_Authentic"]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {"dataset_type": {"const": "combined"}},
+        "required": ["dataset_type"]
+      },
+      "then": {
+        "required": ["image_path", "temperature", "humidity", "gas", "light"],
+        "properties": {
+          "image_path": {"type": "string", "minLength": 1},
+          "temperature": {"type": "number"},
+          "humidity": {"type": "number"},
+          "gas": {"type": "number"},
+          "light": {"type": "number"},
+          "ground_truth_label": {
+            "enum": ["Red_Chilli_Adulterated", "Red_Chilli_Authentic"]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -319,16 +319,24 @@ class RedChilliFusionService:
             sensor_readings,
             expected_readings=expected_readings,
         )
+        return self.fuse_binary_results(image_binary, sensor_binary)
+
+    def fuse_binary_results(
+        self,
+        image_binary: Mapping[str, Any],
+        sensor_binary: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        """Fuse already-computed binary image and sensor results without re-running inference."""
         fused = fuse_binary_probabilities(
-            image_binary["probabilities"],
-            sensor_binary["probabilities"],
+            image_binary.get("probabilities", {}),
+            sensor_binary.get("probabilities", {}),
             image_weight=self.image_weight,
             sensor_weight=self.sensor_weight,
         )
         return {
             "class_order": list(RED_CHILLI_CLASSES),
-            "image": image_binary,
-            "sensor": sensor_binary,
+            "image": dict(image_binary),
+            "sensor": dict(sensor_binary),
             "fused": fused,
             "limitations": list(FUSION_LIMITATIONS),
         }

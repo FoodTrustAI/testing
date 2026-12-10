@@ -181,6 +181,7 @@
         .pill-warn { background: #fff8c5; color: #9a6700; }
         .pill-ok { background: #dafbe1; color: #1a7f37; }
         .pill-info { background: #ddf4ff; color: #0969da; }
+        .pill-danger { background: #ffebe9; color: #cf222e; }
 
         /* API v1 analysis panel */
         .api-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
@@ -269,8 +270,11 @@
                 </div>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
-                    <button type="button" id="btn-read-esp32" style="flex: 1; min-width: 150px; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #0969da; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
+                    <button type="button" id="btn-read-esp32" style="flex: 1; min-width: 140px; padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #0969da; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
                         ⚡ Read ESP32 Sensor
+                    </button>
+                    <button type="button" id="btn-collect-30s" style="flex: 1; min-width: 145px; padding: 7px 10px; font-size: 12px; font-weight: 600; cursor: pointer; border-radius: 4px; background: #1a7f37; color: #ffffff; border: 1px solid rgba(27,31,36,0.15);">
+                        ⏱️ Collect 30s Average
                     </button>
                     <button type="button" id="btn-sd-webserial" style="padding: 7px 10px; font-size: 12px; font-weight: 500; cursor: pointer; border-radius: 4px; background: #f6f8fa; color: #24292f; border: 1px solid #d0d7de;">
                         🔌 Browser USB
@@ -287,9 +291,33 @@
                         Manual Input
                     </label>
                 </div>
+                <div id="sensor-30s-box" style="display: none; margin-top: 8px; padding: 8px 10px; border: 1px solid #b6e3ff; background: #ddf4ff; border-radius: 4px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
+                        <strong id="sensor-30s-status" style="font-size: 11px; color: #0969da;">Collecting 30s sensor readings...</strong>
+                        <button type="button" id="btn-cancel-30s" class="btn btn-secondary btn-small" style="width: auto; padding: 1px 8px; font-size: 11px;">Cancel</button>
+                    </div>
+                    <div class="api-prob-track" style="height: 8px; margin-bottom: 4px;">
+                        <div id="sensor-30s-bar" class="api-prob-fill" style="width: 0%;"></div>
+                    </div>
+                    <div id="sensor-30s-detail" style="font-size: 11px; font-family: var(--font-mono); color: #24292f;">0s / 30s | 0 valid packets</div>
+                </div>
                 <div id="esp32-source-info" style="margin-top: 6px; font-size: 11px; color: #57606a; font-family: var(--font-mono);">
                     ESP32 not detected. Connect via USB or click "How to Connect" for guide.
                 </div>
+            </div>
+
+            <!-- ESP32-CAM Wi-Fi Capture Controls -->
+            <div style="margin-bottom: 14px; padding: 10px 12px; border: 1px solid #d0d7de; border-radius: 6px; background: #f6f8fa;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
+                    <label for="esp32-cam-url" style="color: var(--text-main); font-weight: 600; font-size: 12px; text-transform: uppercase;">ESP32-CAM (AI-Thinker)</label>
+                    <span id="esp32-cam-badge" class="pill pill-danger">❌ ESP32-CAM Not Connected</span>
+                </div>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                    <input type="text" id="esp32-cam-url" placeholder="ESP32-CAM IP or URL (e.g. 192.168.1.50)" style="flex: 2; min-width: 180px; padding: 6px 8px; border: 1px solid #d0d7de; border-radius: 4px; font-size: 12px; font-family: var(--font-mono); background: #fff;">
+                    <button type="button" id="btn-check-esp32-cam" class="btn btn-secondary btn-small" style="width: auto; padding: 6px 10px;">Check CAM</button>
+                    <button type="button" id="btn-capture-esp32-cam" class="btn btn-small" style="width: auto; padding: 6px 12px; background: #0969da;">📷 Capture ESP32-CAM</button>
+                </div>
+                <div id="esp32-cam-info" style="margin-top: 5px; font-size: 11px; color: #57606a; font-family: var(--font-mono);">Enter ESP32-CAM Wi-Fi IP printed on Serial Monitor, then click Capture.</div>
             </div>
 
             <!-- Live Video Feed -->
@@ -372,40 +400,59 @@
         <button class="btn btn-secondary" onclick="resetUI()">Run New Test</button>
     </div>
 
-    <!-- No-LLM API v1 Analysis Panel -->
+    <!-- Model Analysis - RAG Powered -->
     <div class="panel" id="api-v1-panel" style="margin-top: 16px;">
         <div class="panel-header">
-            <span>Model Analysis (No-LLM API v1)</span>
+            <span>Model Analysis &ndash; RAG Powered</span>
             <span id="api-models-pill" class="pill pill-info">Checking models...</span>
         </div>
         <div class="panel-body">
-            <p class="api-note">Uses deterministic backend services: image model, sensor model, combined independent analysis, and local knowledge retrieval. No LLM is used.</p>
-            <div class="api-tabs" role="tablist" aria-label="Analysis mode">
-                <button type="button" class="btn btn-secondary btn-small api-tab active" data-api-tab="image">Image</button>
-                <button type="button" class="btn btn-secondary btn-small api-tab" data-api-tab="sensor">Sensor</button>
-                <button type="button" class="btn btn-secondary btn-small api-tab" data-api-tab="combined">Combined</button>
-                <button type="button" class="btn btn-secondary btn-small api-tab" data-api-tab="knowledge">Knowledge</button>
+            <p class="api-note">Knowledge-guided intelligent food adulteration analysis using available image and sensor evidence.</p>
+
+            <table class="api-kv" style="margin-bottom: 12px;">
+                <tbody>
+                    <tr>
+                        <th>Sample / Session ID</th>
+                        <td>
+                            <span id="intel-session-id">--</span>
+                            <button type="button" class="btn btn-secondary btn-small" id="btn-new-session" style="width:auto; margin-left:8px; padding:2px 8px; font-size:11px;">New Session</button>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th>Image status</th>
+                        <td><span id="intel-image-status" class="pill pill-warn">Missing</span> <span id="api-image-selected" style="font-size:11px; color:var(--text-muted); margin-left:6px;">No image selected</span></td>
+                    </tr>
+                    <tr>
+                        <th>Sensor status</th>
+                        <td><span id="intel-sensor-status" class="pill pill-warn">Missing</span> <span id="intel-sensor-detail" style="font-size:11px; color:var(--text-muted); margin-left:6px;">Temp/Hum/Gas/Light required</span></td>
+                    </tr>
+                    <tr>
+                        <th>RAG status</th>
+                        <td><span id="intel-rag-status" class="pill pill-ok">Ready</span></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="api-actions" style="margin-top:0; margin-bottom:12px;">
+                <button type="button" class="btn" id="btn-api-intelligent" disabled>Run Intelligent Analysis</button>
             </div>
-            <div class="api-pane active" data-api-pane="image">
-                <p class="api-note">Uses the currently selected/captured image. Sends <code>multipart/form-data</code> to <code>/api/v1/image/analyze</code>.</p>
-                <div id="api-image-selected" class="api-note" style="margin-bottom:0;">No image selected yet. Use webcam, phone camera, or gallery above.</div>
-                <div class="api-actions"><button type="button" class="btn" id="btn-api-image">Run Image Analysis</button></div>
+
+            <div class="api-subcard" id="intel-summary-card" style="margin-top:0;">
+                <div class="api-result-head">
+                    <span>Orchestration &amp; Result Summary</span>
+                </div>
+                <div class="api-result-body" style="padding:0;">
+                    <table class="api-kv" style="margin-bottom:0;">
+                        <tbody>
+                            <tr><th>Selected analysis strategy</th><td id="intel-strategy">--</td></tr>
+                            <tr><th>Retrieved knowledge summary</th><td id="intel-knowledge-summary">--</td></tr>
+                            <tr><th>Selected ML services</th><td id="intel-services">--</td></tr>
+                            <tr><th>Final analysis result</th><td id="intel-final-result">--</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
-            <div class="api-pane" data-api-pane="sensor">
-                <p class="api-note">Uses the Temp/Hum/Gas/Light values shown above (ESP32 live or Manual Input). Sends JSON to <code>/api/v1/sensor/analyze</code>.</p>
-                <div class="api-note" style="margin-bottom:0;">Required: temperature (&deg;C), humidity (%RH), gas (MQ-135 ADC), light (lux). Missing/invalid values are rejected.</div>
-                <div class="api-actions"><button type="button" class="btn" id="btn-api-sensor">Run Sensor Analysis</button></div>
-            </div>
-            <div class="api-pane" data-api-pane="combined">
-                <p class="api-note">Sends image + all four sensor values to <code>/api/v1/analyze</code>. Models run independently; no fused verdict is fabricated.</p>
-                <div class="api-actions"><button type="button" class="btn" id="btn-api-combined">Run Combined Analysis</button></div>
-            </div>
-            <div class="api-pane" data-api-pane="knowledge">
-                <p class="api-note">Ask a food/adulteration or project question. Sends JSON to <code>/api/v1/knowledge/query</code> (deterministic local retrieval, no LLM).</p>
-                <label for="api-knowledge-query" style="display:block; font-size:11px; font-weight:600; margin-bottom:4px;">Question</label>
-                <textarea id="api-knowledge-query" class="api-input" placeholder="e.g. What classes can the image model predict?"></textarea>
-                <div class="api-actions"><button type="button" class="btn" id="btn-api-knowledge">Ask Knowledge API</button></div>
-            </div>
+
             <div id="api-status" class="api-status" aria-live="polite"></div>
             <div id="api-result" class="api-result" aria-live="polite"></div>
         </div>
@@ -657,6 +704,7 @@
         controlsContainer.style.display = 'block';
         if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
         stopCamera();
+        if (typeof resetIntelligentSession === 'function') resetIntelligentSession();
     }
 
     function stopCamera() {
@@ -899,16 +947,16 @@
                 esp32Badge.style.color = '#1a7f37';
                 esp32SourceInfo.innerText = 'Live telemetry streaming from ' + data.port + ' | Last update: ' + data.timestamp;
             } else if (data.is_hardware_connected) {
-                // Port open, waiting for sensor data
+                // Port open, waiting for sensor data (do NOT report connected telemetry yet)
                 document.getElementById('sensor-temp').value = '';
                 document.getElementById('sensor-hum').value = '';
                 document.getElementById('sensor-gas').value = '';
                 document.getElementById('sensor-light').value = '';
 
-                esp32Badge.innerText = '🟡 ' + data.source;
+                esp32Badge.innerText = '🟡 Waiting for Sensor Data';
                 esp32Badge.style.background = '#fff8c5';
                 esp32Badge.style.color = '#9a6700';
-                esp32SourceInfo.innerText = data.message || 'Connected to port, waiting for sensor packet...';
+                esp32SourceInfo.innerText = data.message || 'Port open, waiting for valid sensor packet...';
             } else {
                 // Hardware disconnected - DO NOT show fake data unless user unlocked Manual Input
                 const manualOn = document.getElementById('chk-sd-manual') && document.getElementById('chk-sd-manual').checked;
@@ -934,6 +982,8 @@
         } catch (err) {
             esp32SourceInfo.innerText = 'Error checking ESP32: ' + err.message;
             return null;
+        } finally {
+            if (typeof updateModalityStatuses === 'function') updateModalityStatuses();
         }
     }
 
@@ -1061,6 +1111,7 @@
         } else {
             fetchESP32Telemetry(false);
         }
+        if (typeof updateModalityStatuses === 'function') updateModalityStatuses();
     });
 
     async function stopSdWebSerial() {
@@ -1115,6 +1166,7 @@
                                         document.getElementById('sensor-light').value = p.light ?? 0;
                                         sdLatestSerialPkt = { ...p, ts: Date.now() };
                                         esp32SourceInfo.innerText = 'Live WebSerial packet at ' + new Date().toLocaleTimeString();
+                                        if (typeof updateModalityStatuses === 'function') updateModalityStatuses();
                                     }
                                 } catch (e) {}
                             }
@@ -1259,6 +1311,13 @@
         if (!res.ok) throw new Error(out.error || 'Failed to save averaged row.');
         renderSensorDataset(out);
         const row0 = (out.added && out.added[0]) || {};
+        if (row0.temperature !== undefined && row0.humidity !== undefined && row0.gas !== undefined && row0.light !== undefined) {
+            document.getElementById('sensor-temp').value = row0.temperature;
+            document.getElementById('sensor-hum').value = row0.humidity;
+            document.getElementById('sensor-gas').value = row0.gas;
+            document.getElementById('sensor-light').value = row0.light;
+            if (typeof updateModalityStatuses === 'function') updateModalityStatuses();
+        }
         setSdFeedback(
             `Saved <strong>1 averaged row</strong> (<code>${escapeHtml(cfg.graded_label)}</code> · avg of ${readingsBuf.length} readings: Temp=${escapeHtml(row0.temperature)}, Hum=${escapeHtml(row0.humidity)}, Gas=${escapeHtml(row0.gas)}, Light=${escapeHtml(row0.light)}) to <code>sensor_data.csv</code>.`,
             false
@@ -1391,10 +1450,216 @@
         setSdFeedback('Cleared sensor_data.csv.', false);
     });
 
-    // --- 6. NO-LLM API v1 INTEGRATION ---
+    // --- 6. RAG-POWERED INTELLIGENT ANALYSIS & HARDWARE INTEGRATION ---
     let lastSelectedImageFile = null;
     let lastSelectedImageName = '';
     let apiBusy = false;
+    let backendImageModelAvailable = null;
+    let backendSensorModelAvailable = null;
+    let backendKnowledgeAvailable = null;
+    let collect30sActive = false;
+    let collect30sCancel = false;
+
+    const ALLOWED_IMAGE_EXTS = ['.jpg', '.jpeg', '.png', '.webp'];
+
+    function generateSampleSessionId() {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
+        const rand = Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
+        return 'FT-' + stamp + '-' + rand;
+    }
+
+    let currentSampleSessionId = generateSampleSessionId();
+
+    function updateSessionDisplay() {
+        const el = document.getElementById('intel-session-id');
+        if (el) el.textContent = currentSampleSessionId;
+    }
+
+    function setRagStatus(stateText, pillClass) {
+        const el = document.getElementById('intel-rag-status');
+        if (!el) return;
+        el.textContent = stateText;
+        el.className = 'pill ' + (pillClass || 'pill-ok');
+    }
+
+    function resetIntelligentSummary() {
+        ['intel-strategy', 'intel-knowledge-summary', 'intel-services', 'intel-final-result'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.textContent = '--';
+                el.className = '';
+            }
+        });
+    }
+
+    function validateSelectedImage() {
+        if (!lastSelectedImageFile) {
+            return { valid: false, status: 'missing', reason: 'No image selected' };
+        }
+        if (typeof lastSelectedImageFile.size === 'number' && lastSelectedImageFile.size <= 0) {
+            return { valid: false, status: 'invalid', reason: 'Selected image file is empty (0 bytes).' };
+        }
+        const mime = String(lastSelectedImageFile.type || '').toLowerCase();
+        const name = String(lastSelectedImageFile.name || lastSelectedImageName || '').toLowerCase();
+        const hasImageMime = mime.startsWith('image/');
+        const hasAllowedExt = ALLOWED_IMAGE_EXTS.some(ext => name.endsWith(ext));
+        if (mime && !hasImageMime && !hasAllowedExt) {
+            return { valid: false, status: 'invalid', reason: 'Unsupported image format. Use JPEG, PNG, or WEBP.' };
+        }
+        return { valid: true, status: 'ready', reason: 'Ready' };
+    }
+
+    function validateSensorInputs() {
+        const { payload, missing } = getSensorPayload();
+        if (missing.length === 4) {
+            return { state: 'absent', valid: false, payload, missing, errors: [] };
+        }
+        if (missing.length > 0) {
+            return {
+                state: 'partial',
+                valid: false,
+                payload,
+                missing,
+                errors: ['Missing sensor fields: ' + missing.join(', ')],
+            };
+        }
+
+        const parsed = {};
+        const errors = [];
+        for (const [key, raw] of Object.entries(payload)) {
+            const num = Number(raw);
+            if (!Number.isFinite(num)) {
+                errors.push(key + ' must be a finite number.');
+            } else {
+                parsed[key] = num;
+            }
+        }
+        if (!errors.length) {
+            if (parsed.humidity < 0 || parsed.humidity > 100) {
+                errors.push('humidity must be between 0 and 100 %RH.');
+            }
+            if (parsed.gas < 0) {
+                errors.push('gas must be non-negative.');
+            }
+            if (parsed.light < 0) {
+                errors.push('light must be non-negative.');
+            }
+        }
+        if (errors.length) {
+            return { state: 'invalid', valid: false, payload: parsed, missing: [], errors };
+        }
+        return { state: 'complete', valid: true, payload: parsed, missing: [], errors: [] };
+    }
+
+    function syncTopStatusBadge(imageCheck, sensorCheck) {
+        const pill = document.getElementById('api-models-pill');
+        if (!pill) return;
+
+        let imgText = 'Missing';
+        if (backendImageModelAvailable === false) {
+            imgText = 'Unavailable';
+        } else if (imageCheck.valid) {
+            imgText = 'Ready';
+        } else if (imageCheck.status === 'invalid') {
+            imgText = 'Invalid';
+        }
+
+        let senText = 'Missing';
+        if (backendSensorModelAvailable === false) {
+            senText = 'Unavailable';
+        } else if (sensorCheck.valid) {
+            senText = 'Ready';
+        } else if (sensorCheck.state === 'partial' || sensorCheck.state === 'invalid') {
+            senText = 'Invalid';
+        }
+
+        pill.textContent = 'Image: ' + imgText + ' | Sensor: ' + senText;
+        if (imgText === 'Ready' && senText === 'Ready') {
+            pill.className = 'pill pill-ok';
+        } else if (imgText === 'Ready' || senText === 'Ready') {
+            pill.className = 'pill pill-info';
+        } else {
+            pill.className = 'pill pill-warn';
+        }
+    }
+
+    function updateRunButtonState(imageCheck, sensorCheck) {
+        const btn = document.getElementById('btn-api-intelligent');
+        if (!btn) return;
+        const canRunImage = imageCheck.valid && backendImageModelAvailable !== false;
+        const canRunSensor = sensorCheck.valid && backendSensorModelAvailable !== false;
+        const hasValidModality = canRunImage || canRunSensor;
+        btn.disabled = Boolean(apiBusy || collect30sActive || !hasValidModality);
+    }
+
+    function updateModalityStatuses() {
+        const imageCheck = validateSelectedImage();
+        const sensorCheck = validateSensorInputs();
+
+        const imgBadge = document.getElementById('intel-image-status');
+        const imgLabel = document.getElementById('api-image-selected');
+        if (imgBadge) {
+            if (imageCheck.valid) {
+                imgBadge.textContent = 'Ready';
+                imgBadge.className = 'pill pill-ok';
+            } else if (imageCheck.status === 'invalid') {
+                imgBadge.textContent = 'Invalid';
+                imgBadge.className = 'pill pill-danger';
+            } else {
+                imgBadge.textContent = 'Missing';
+                imgBadge.className = 'pill pill-warn';
+            }
+        }
+        if (imgLabel && !lastSelectedImageFile) {
+            imgLabel.textContent = 'No image selected';
+        }
+
+        const senBadge = document.getElementById('intel-sensor-status');
+        const senDetail = document.getElementById('intel-sensor-detail');
+        if (senBadge) {
+            if (sensorCheck.valid) {
+                senBadge.textContent = 'Ready';
+                senBadge.className = 'pill pill-ok';
+            } else if (sensorCheck.state === 'invalid' || sensorCheck.state === 'partial') {
+                senBadge.textContent = 'Invalid';
+                senBadge.className = 'pill pill-danger';
+            } else {
+                senBadge.textContent = 'Missing';
+                senBadge.className = 'pill pill-warn';
+            }
+        }
+        if (senDetail) {
+            if (sensorCheck.valid) {
+                const p = sensorCheck.payload;
+                senDetail.textContent = `T=${p.temperature}°C, H=${p.humidity}%, G=${p.gas}, L=${p.light} lux`;
+            } else if (sensorCheck.errors.length) {
+                senDetail.textContent = sensorCheck.errors[0];
+            } else {
+                senDetail.textContent = 'Temp/Hum/Gas/Light required';
+            }
+        }
+
+        syncTopStatusBadge(imageCheck, sensorCheck);
+        updateRunButtonState(imageCheck, sensorCheck);
+    }
+
+    function resetIntelligentSession() {
+        lastSelectedImageFile = null;
+        lastSelectedImageName = '';
+        sensorFieldIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        currentSampleSessionId = generateSampleSessionId();
+        updateSessionDisplay();
+        updateModalityStatuses();
+        setRagStatus(backendKnowledgeAvailable === false ? 'Error' : 'Ready', backendKnowledgeAvailable === false ? 'pill-danger' : 'pill-ok');
+        resetIntelligentSummary();
+        setApiStatus('', '');
+        clearApiResult();
+    }
 
     function setLastSelectedImage(file) {
         if (!file) return;
@@ -1403,8 +1668,9 @@
         const label = document.getElementById('api-image-selected');
         if (label) {
             const sizeKb = file.size ? (Math.round(file.size / 102.4) / 10) : null;
-            label.textContent = 'Selected image: ' + lastSelectedImageName + (sizeKb !== null ? ' (' + sizeKb + ' KB)' : '') + '.';
+            label.textContent = lastSelectedImageName + (sizeKb !== null ? ' (' + sizeKb + ' KB)' : '');
         }
+        updateModalityStatuses();
     }
 
     function setApiStatus(message, kind) {
@@ -1461,7 +1727,7 @@
             ['Input', escapeHtml([result.input && result.input.format, result.input && (result.input.width + 'x' + result.input.height), result.input && result.input.model_input].filter(Boolean).join(' | '))]
         ];
         return '<div class="api-subcard"><div class="api-result-head"><span>' + escapeHtml(title || 'Image model') + '</span><span class="pill pill-info">actual model output</span></div><div class="api-result-body">'
-            + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 8px 0;">Class probabilities</div>' + renderProbabilityBars(result.probabilities || {}) + renderLimitations(result.limitations) + '</div></div>';
+            + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 8px 0;">Class probabilities</div>' + renderProbabilityBars(result.probabilities || {}) + '</div></div>';
     }
     function renderSensorResult(result, title) {
         if (!result || typeof result !== 'object') return '';
@@ -1478,74 +1744,82 @@
         return '<div class="api-subcard"><div class="api-result-head"><span>' + escapeHtml(title || 'Sensor model') + '</span><span class="pill pill-info">actual model output</span></div><div class="api-result-body">'
             + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 8px 0;">Class probabilities</div>' + renderProbabilityBars(result.probabilities || {})
             + (featureRows.length ? '<div style="font-size:12px;font-weight:600;margin:12px 0 8px 0;">Validated sensor input</div>' + renderKv(featureRows) : '')
-            + renderLimitations(result.limitations) + '</div></div>';
+            + '</div></div>';
     }
-    function renderKnowledgeResult(result) {
-        const knowledge = result && result.knowledge ? result.knowledge : result;
-        if (!knowledge || typeof knowledge !== 'object') return '';
-        const rows = [['Status', escapeHtml(safeText(knowledge.status))], ['Query', escapeHtml(safeText(knowledge.query))], ['Retrieval', 'Deterministic local lexical retrieval (no LLM)']];
-        let out = '<div class="api-subcard"><div class="api-result-head"><span>Knowledge result</span><span class="pill pill-ok">no LLM</span></div><div class="api-result-body">'
-            + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Answer</div><div style="font-size:13px;line-height:1.6;margin-bottom:10px;">' + escapeHtml(safeText(knowledge.answer, 'No answer returned.')) + '</div>';
-        const matches = Array.isArray(knowledge.matches) ? knowledge.matches : [];
-        if (matches.length) {
-            out += '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Matched entries</div>';
-            out += matches.map(match => {
-                const meta = [match.type, match.score !== undefined ? 'score ' + match.score : null, match.confidence !== undefined ? 'confidence ' + match.confidence : null].filter(Boolean).join(' | ');
-                const sources = Array.isArray(match.sources) && match.sources.length ? '<div class="api-note" style="margin:8px 0 0 0;"><strong>Sources:</strong> ' + escapeHtml(match.sources.join(', ')) + '</div>' : '';
-                const limits = Array.isArray(match.limitations) && match.limitations.length ? '<div class="api-note" style="margin:6px 0 0 0;"><strong>Limitations:</strong> ' + escapeHtml(match.limitations.join(' ')) + '</div>' : '';
-                return '<div style="border:1px solid var(--border);border-radius:6px;padding:10px;margin-bottom:8px;background:#fbfcfd;">'
-                    + '<div style="font-weight:600;font-size:12px;margin-bottom:2px;">' + escapeHtml(safeText(match.title || match.id)) + '</div>'
-                    + (meta ? '<div class="api-note" style="margin:0 0 6px 0;">' + escapeHtml(meta) + '</div>' : '')
-                    + '<div style="font-size:12px;line-height:1.55;">' + escapeHtml(safeText(match.answer)) + '</div>' + sources + limits + '</div>';
-            }).join('');
-        }
-        const suggestions = Array.isArray(knowledge.suggestions) ? knowledge.suggestions : [];
-        if (suggestions.length) out += '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Suggestions</div>' + renderList(suggestions);
-        return out + '</div></div>';
+    function renderFusionResult(fusion) {
+        if (!fusion || !fusion.fused) return '';
+        const fused = fusion.fused;
+        const weights = fused.weights || {};
+        const rows = [
+            ['Predicted class', escapeHtml(safeText(fused.predicted_class))],
+            ['Fusion weights', escapeHtml('Image ' + (weights.image ?? 0.5) + ' / Sensor ' + (weights.sensor ?? 0.5))],
+            ['Baseline note', escapeHtml(safeText(fused.experimental_baseline_note))]
+        ];
+        return '<div class="api-subcard"><div class="api-result-head"><span>Decision-Level Fusion</span><span class="pill pill-info">50:50 Red Chilli</span></div><div class="api-result-body">'
+            + renderKv(rows) + '<div style="font-size:12px;font-weight:600;margin:0 0 8px 0;">Fused Red Chilli probabilities</div>' + renderProbabilityBars(fused.probabilities || {})
+            + '</div></div>';
     }
-    function renderClarification(data) {
-        const routing = data.routing || {};
-        const rows = [['Status', escapeHtml(safeText(data.status, 'clarification'))], ['Intent', escapeHtml(safeText(routing.intent || data.detected_intent))], ['Reason', escapeHtml(safeText(routing.reason))]];
-        let out = '<div class="api-subcard"><div class="api-result-head"><span>Clarification needed</span><span class="pill pill-warn">no model run</span></div><div class="api-result-body">'
-            + renderKv(rows) + '<div style="font-size:13px;line-height:1.6;margin-bottom:10px;">' + escapeHtml(safeText(data.message, 'Please provide the required input.')) + '</div>';
-        if (Array.isArray(data.missing_sensor_fields) && data.missing_sensor_fields.length) out += '<div style="font-size:12px;font-weight:600;margin:0 0 6px 0;">Missing sensor fields</div>' + renderList(data.missing_sensor_fields);
-        if (Array.isArray(data.sensor_errors) && data.sensor_errors.length) out += '<div style="font-size:12px;font-weight:600;margin:10px 0 6px 0;">Sensor validation errors</div>' + renderList(data.sensor_errors);
-        if (Array.isArray(data.examples) && data.examples.length) out += '<div style="font-size:12px;font-weight:600;margin:10px 0 6px 0;">Examples</div>' + renderList(data.examples);
-        return out + '</div></div>';
-    }
-    function renderApiEnvelope(body, httpStatus) {
+    function renderIntelligentEnvelope(body, httpStatus) {
         const el = document.getElementById('api-result');
         if (!el) return;
         const data = (body && body.data) ? body.data : {};
         const warnings = Array.isArray(body && body.warnings) ? body.warnings : [];
-        const routing = data.routing || {};
-        const summaryRows = [['HTTP status', escapeHtml(String(httpStatus))], ['ok', escapeHtml(String(Boolean(body && body.ok)))], ['service', escapeHtml(safeText(body && body.service))], ['request_id', escapeHtml(safeText(body && body.request_id))]];
-        if (routing && routing.service) {
-            summaryRows.push(['routing', escapeHtml(safeText(routing.service) + (routing.intent ? ' (' + routing.intent + ')' : ''))]);
-            summaryRows.push(['reason', escapeHtml(safeText(routing.reason))]);
+        const plan = data.plan || {};
+        const rag = data.rag || {};
+        const finalRes = data.final_result || {};
+
+        const summaryRows = [
+            ['HTTP status', escapeHtml(String(httpStatus))],
+            ['ok', escapeHtml(String(Boolean(body && body.ok)))],
+            ['request_id', escapeHtml(safeText(body && body.request_id))],
+            ['session_id', escapeHtml(safeText(data.session_id || currentSampleSessionId))]
+        ];
+        let html = '<div class="api-result-head"><span>Intelligent Analysis Output</span><span class="pill ' + ((body && body.ok) ? 'pill-ok' : 'pill-danger') + '">' + escapeHtml(safeText(plan.strategy, (body && body.ok) ? 'completed' : 'error')) + '</span></div><div class="api-result-body">' + renderKv(summaryRows);
+
+        if (warnings.length) {
+            html += '<div class="api-subcard"><div class="api-result-head"><span>Warnings</span></div><div class="api-result-body">' + renderList(warnings) + '</div></div>';
         }
-        let html = '<div class="api-result-head"><span>API response</span><span class="pill ' + ((body && body.ok) ? 'pill-ok' : 'pill-warn') + '">' + escapeHtml(safeText(body && body.service, 'api')) + '</span></div><div class="api-result-body">' + renderKv(summaryRows);
-        if (warnings.length) html += '<div class="api-subcard"><div class="api-result-head"><span>Warnings</span></div><div class="api-result-body">' + renderList(warnings) + '</div></div>';
         if (body && body.error) {
             const err = body.error || {};
             const detailRows = [];
             if (err.details && typeof err.details === 'object') {
                 Object.entries(err.details).forEach(([k, v]) => detailRows.push([k, escapeHtml(Array.isArray(v) ? v.join(', ') : (typeof v === 'object' ? JSON.stringify(v) : String(v)))]));
             }
-            html += '<div class="api-subcard"><div class="api-result-head"><span>Error</span><span class="pill pill-warn">' + escapeHtml(safeText(err.code, 'error')) + '</span></div><div class="api-result-body"><div style="font-size:13px;color:#cf222e;line-height:1.5;">' + escapeHtml(safeText(err.message, 'Request failed.')) + '</div>' + (detailRows.length ? renderKv(detailRows) : '') + '</div></div>';
+            html += '<div class="api-subcard"><div class="api-result-head"><span>Error</span><span class="pill pill-danger">' + escapeHtml(safeText(err.code, 'error')) + '</span></div><div class="api-result-body"><div style="font-size:13px;color:#cf222e;line-height:1.5;">' + escapeHtml(safeText(err.message, 'Request failed.')) + '</div>' + (detailRows.length ? renderKv(detailRows) : '') + '</div></div>';
         }
-        if (data && data.status === 'clarification') html += renderClarification(data);
-        if (data && data.knowledge) html += renderKnowledgeResult(data); else if (body && body.service === 'knowledge' && data && data.answer) html += renderKnowledgeResult(data);
-        if (data && data.image) html += renderImageResult(data.image, 'Image model'); else if (body && body.service === 'image' && data && data.predicted_class) html += renderImageResult(data, 'Image model');
-        if (data && data.sensor) html += renderSensorResult(data.sensor, 'Sensor model'); else if (body && body.service === 'sensor' && data && data.predicted_class) html += renderSensorResult(data, 'Sensor model');
-        if (data && (data.image || data.sensor) && (data.agreement || data.combined_note || data.status === 'partial')) {
-            const rows = [];
-            if (data.status) rows.push(['Combined status', escapeHtml(safeText(data.status))]);
-            if (data.agreement) rows.push(['Agreement', escapeHtml(safeText(data.agreement))]);
-            if (data.combined_note) rows.push(['Note', escapeHtml(safeText(data.combined_note))]);
-            if (data.failed_service) rows.push(['Failed service', escapeHtml(safeText(data.failed_service))]);
-            html += '<div class="api-subcard"><div class="api-result-head"><span>Combined summary</span></div><div class="api-result-body">' + renderKv(rows) + renderLimitations(data.limitations) + '</div></div>';
+
+        if (body && body.ok && data) {
+            if (data.explanation) {
+                html += '<div class="api-subcard"><div class="api-result-head"><span>Grounded Explanation</span><span class="pill pill-ok">no LLM</span></div><div class="api-result-body"><div style="font-size:13px;line-height:1.55;">' + escapeHtml(data.explanation) + '</div></div></div>';
+            }
+            if (plan.strategy) {
+                const planRows = [
+                    ['Strategy', escapeHtml(safeText(plan.strategy))],
+                    ['Selected services', escapeHtml(Array.isArray(plan.selected_services) ? plan.selected_services.join(', ') : '--')],
+                    ['Allowlist validated', escapeHtml(String(Boolean(plan.allowlisted)))],
+                    ['Rationale', escapeHtml(safeText(plan.rationale))]
+                ];
+                html += '<div class="api-subcard"><div class="api-result-head"><span>RAG Orchestration Plan</span></div><div class="api-result-body">' + renderKv(planRows) + '</div></div>';
+            }
+            if (rag && (rag.summary || (Array.isArray(rag.references) && rag.references.length))) {
+                const refItems = (rag.references || []).map(r => (r.title || r.id) + (Array.isArray(r.sources) && r.sources.length ? ' [' + r.sources.join(', ') + ']' : ''));
+                html += '<div class="api-subcard"><div class="api-result-head"><span>Retrieved Knowledge</span><span class="pill pill-info">' + escapeHtml(safeText(rag.status)) + '</span></div><div class="api-result-body">'
+                    + '<div style="font-size:12px;line-height:1.55;margin-bottom:6px;">' + escapeHtml(safeText(rag.summary)) + '</div>'
+                    + (refItems.length ? '<div style="font-size:11px;font-weight:600;margin-top:6px;">References</div>' + renderList(refItems) : '')
+                    + '</div></div>';
+            }
+            if (finalRes && finalRes.predicted_class) {
+                html += '<div class="api-subcard"><div class="api-result-head"><span>Final Analysis Result</span><span class="pill pill-ok">' + escapeHtml(safeText(finalRes.source_model)) + '</span></div><div class="api-result-body">'
+                    + renderKv([['Predicted class', escapeHtml(safeText(finalRes.predicted_class))], ['Confidence', escapeHtml(pct(finalRes.confidence))]])
+                    + renderProbabilityBars(finalRes.probabilities || {})
+                    + '</div></div>';
+            }
+            if (data.image) html += renderImageResult(data.image, 'Image Model (MobileNetV2)');
+            if (data.sensor) html += renderSensorResult(data.sensor, 'Sensor Model (RandomForest)');
+            if (data.fusion) html += renderFusionResult(data.fusion);
+            if (Array.isArray(data.limitations) && data.limitations.length) html += renderLimitations(data.limitations);
         }
+
         html += '</div>';
         el.innerHTML = html;
         el.className = 'api-result show';
@@ -1575,97 +1849,361 @@
     }
     function setApiBusy(isBusy) {
         apiBusy = isBusy;
-        ['btn-api-image', 'btn-api-sensor', 'btn-api-combined', 'btn-api-knowledge'].forEach(id => { const btn = document.getElementById(id); if (btn) btn.disabled = isBusy; });
+        const newSessionBtn = document.getElementById('btn-new-session');
+        if (newSessionBtn) newSessionBtn.disabled = isBusy;
+        updateModalityStatuses();
     }
-    async function runImageAnalysis() {
-        if (apiBusy) return;
-        if (!lastSelectedImageFile) { setApiStatus('Select or capture an image first.', 'warn'); return; }
-        setApiBusy(true); setApiStatus('Running image analysis...', 'info'); clearApiResult();
+    async function runIntelligentAnalysis() {
+        if (apiBusy || collect30sActive) return;
+
+        const imageCheck = validateSelectedImage();
+        const sensorCheck = validateSensorInputs();
+
+        if (imageCheck.status === 'invalid') {
+            setApiStatus(imageCheck.reason, 'error');
+            return;
+        }
+        if (sensorCheck.state === 'partial' || sensorCheck.state === 'invalid') {
+            setApiStatus('Invalid sensor inputs: ' + sensorCheck.errors.join(' '), 'error');
+            return;
+        }
+        if (!imageCheck.valid && !sensorCheck.valid) {
+            setApiStatus('Provide a valid image and/or all four sensor values before running intelligent analysis.', 'warn');
+            return;
+        }
+
+        setApiBusy(true);
+        setRagStatus('Processing', 'pill-info');
+        resetIntelligentSummary();
+        setApiStatus('Running RAG-powered intelligent analysis...', 'info');
+        clearApiResult();
+
         try {
             const form = new FormData();
-            form.append('image', lastSelectedImageFile, lastSelectedImageName || 'image.jpg');
-            const { response, body } = await apiFetchJson('/api/v1/image/analyze', { method: 'POST', body: form });
-            renderApiEnvelope(body, response.status);
-            setApiStatus((response.ok && body && body.ok) ? 'Image analysis completed.' : ((body && body.error && body.error.message) || 'Image analysis failed.'), (response.ok && body && body.ok) ? 'success' : 'error');
-        } catch (err) { setApiStatus('Network error during image analysis: ' + (err && err.message ? err.message : String(err)), 'error'); }
-        finally { setApiBusy(false); }
-    }
-    async function runSensorAnalysis() {
-        if (apiBusy) return;
-        const { payload, missing } = getSensorPayload();
-        if (missing.length) { setApiStatus('Missing sensor fields: ' + missing.join(', ') + '. Fill all four values or enable Manual Input.', 'warn'); clearApiResult(); return; }
-        setApiBusy(true); setApiStatus('Running sensor analysis...', 'info'); clearApiResult();
-        try {
-            const { response, body } = await apiFetchJson('/api/v1/sensor/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-            renderApiEnvelope(body, response.status);
-            setApiStatus((response.ok && body && body.ok) ? 'Sensor analysis completed.' : ((body && body.error && body.error.message) || 'Sensor analysis failed.'), (response.ok && body && body.ok) ? 'success' : 'error');
-        } catch (err) { setApiStatus('Network error during sensor analysis: ' + (err && err.message ? err.message : String(err)), 'error'); }
-        finally { setApiBusy(false); }
-    }
-    async function runCombinedAnalysis() {
-        if (apiBusy) return;
-        if (!lastSelectedImageFile) { setApiStatus('Select or capture an image first for combined analysis.', 'warn'); return; }
-        const { payload, missing } = getSensorPayload();
-        if (missing.length) { setApiStatus('Combined analysis needs all four sensor values. Missing: ' + missing.join(', ') + '.', 'warn'); clearApiResult(); return; }
-        setApiBusy(true); setApiStatus('Running combined analysis (image + sensor, independently)...', 'info'); clearApiResult();
-        try {
-            const form = new FormData();
-            form.append('image', lastSelectedImageFile, lastSelectedImageName || 'image.jpg');
-            form.append('temperature', payload.temperature); form.append('humidity', payload.humidity); form.append('gas', payload.gas); form.append('light', payload.light);
-            const { response, body } = await apiFetchJson('/api/v1/analyze', { method: 'POST', body: form });
-            renderApiEnvelope(body, response.status);
-            if (body && body.status === 'partial') setApiStatus((body.error && body.error.message) || 'Combined analysis partially completed.', 'warn');
-            else setApiStatus((response.ok && body && body.ok) ? 'Combined analysis completed.' : ((body && body.error && body.error.message) || 'Combined analysis failed.'), (response.ok && body && body.ok) ? 'success' : 'error');
-        } catch (err) { setApiStatus('Network error during combined analysis: ' + (err && err.message ? err.message : String(err)), 'error'); }
-        finally { setApiBusy(false); }
-    }
-    async function runKnowledgeQuery() {
-        if (apiBusy) return;
-        const input = document.getElementById('api-knowledge-query');
-        const query = input ? input.value.trim() : '';
-        if (!query) { setApiStatus('Enter a question first.', 'warn'); return; }
-        setApiBusy(true); setApiStatus('Querying local knowledge base...', 'info'); clearApiResult();
-        try {
-            const { response, body } = await apiFetchJson('/api/v1/knowledge/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: query }) });
-            renderApiEnvelope(body, response.status);
-            if (response.ok && body && body.ok) {
-                const status = (body.data && body.data.status) || 'ok';
-                setApiStatus('Knowledge query completed (' + status + ').', status === 'matched' ? 'success' : 'warn');
-            } else {
-                setApiStatus((body && body.error && body.error.message) || 'Knowledge query failed.', 'error');
+            form.append('session_id', currentSampleSessionId);
+            if (imageCheck.valid && lastSelectedImageFile) {
+                form.append('image', lastSelectedImageFile, lastSelectedImageName || 'image.jpg');
             }
-        } catch (err) { setApiStatus('Network error during knowledge query: ' + (err && err.message ? err.message : String(err)), 'error'); }
-        finally { setApiBusy(false); }
+            if (sensorCheck.valid) {
+                Object.entries(sensorCheck.payload).forEach(([k, v]) => {
+                    form.append(k, String(v));
+                });
+            }
+
+            const { response, body } = await apiFetchJson('/api/v1/analyze/intelligent', {
+                method: 'POST',
+                body: form
+            });
+
+            if (response.ok && body && body.ok && body.data) {
+                const d = body.data;
+                const plan = d.plan || {};
+                const rag = d.rag || {};
+                const finalRes = d.final_result || {};
+
+                setRagStatus('Ready', 'pill-ok');
+                const strategyEl = document.getElementById('intel-strategy');
+                const knowledgeEl = document.getElementById('intel-knowledge-summary');
+                const servicesEl = document.getElementById('intel-services');
+                const finalEl = document.getElementById('intel-final-result');
+
+                if (strategyEl) strategyEl.textContent = safeText(plan.strategy);
+                if (knowledgeEl) knowledgeEl.textContent = safeText(rag.summary);
+                if (servicesEl) servicesEl.textContent = Array.isArray(plan.selected_services) ? plan.selected_services.join(', ') : '--';
+                if (finalEl) {
+                    const cls = safeText(finalRes.predicted_class);
+                    finalEl.textContent = cls + (finalRes.confidence !== undefined ? ' (' + pct(finalRes.confidence) + ')' : '');
+                    finalEl.className = cls.toLowerCase().includes('authentic') ? 'text-success' : 'text-danger';
+                }
+
+                renderIntelligentEnvelope(body, response.status);
+                setApiStatus('Intelligent analysis completed (' + safeText(plan.strategy) + ').', 'success');
+            } else {
+                setRagStatus('Error', 'pill-danger');
+                resetIntelligentSummary();
+                renderIntelligentEnvelope(body, response.status);
+                setApiStatus((body && body.error && body.error.message) || 'Intelligent analysis failed.', 'error');
+            }
+        } catch (err) {
+            setRagStatus('Error', 'pill-danger');
+            resetIntelligentSummary();
+            setApiStatus('Network error during intelligent analysis: ' + (err && err.message ? err.message : String(err)), 'error');
+        } finally {
+            setApiBusy(false);
+        }
+    }
+
+    function initEsp32CamControls() {
+        const camUrlInput = document.getElementById('esp32-cam-url');
+        const camBadge = document.getElementById('esp32-cam-badge');
+        const camInfo = document.getElementById('esp32-cam-info');
+        const btnCheckCam = document.getElementById('btn-check-esp32-cam');
+        const btnCaptureCam = document.getElementById('btn-capture-esp32-cam');
+
+        try {
+            const savedUrl = localStorage.getItem('foodtrust_esp32_cam_url');
+            if (camUrlInput && savedUrl) camUrlInput.value = savedUrl;
+        } catch (e) {}
+
+        function setCamState(connected, badgeText, infoText) {
+            if (camBadge) {
+                camBadge.textContent = badgeText;
+                camBadge.className = 'pill ' + (connected ? 'pill-ok' : 'pill-danger');
+            }
+            if (camInfo && infoText) camInfo.textContent = infoText;
+        }
+
+        if (btnCheckCam) {
+            btnCheckCam.addEventListener('click', async () => {
+                const rawUrl = camUrlInput ? camUrlInput.value.trim() : '';
+                if (!rawUrl) {
+                    setCamState(false, '❌ ESP32-CAM Not Connected', 'Enter ESP32-CAM IP or URL first.');
+                    return;
+                }
+                try { localStorage.setItem('foodtrust_esp32_cam_url', rawUrl); } catch (e) {}
+                btnCheckCam.disabled = true;
+                setCamState(false, '🟡 Checking ESP32-CAM...', 'Checking /status on ESP32-CAM...');
+                try {
+                    const { response, body } = await apiFetchJson('/camera/status?camera_url=' + encodeURIComponent(rawUrl), { method: 'GET' });
+                    if (response.ok && body && body.ok && body.data && body.data.ready) {
+                        setCamState(true, '🟢 ESP32-CAM Connected', 'Camera ready (' + safeText(body.data.board) + ' | ' + safeText(body.data.ip || rawUrl) + ').');
+                    } else {
+                        setCamState(false, '❌ ESP32-CAM Not Connected', (body && body.error && body.error.message) || 'ESP32-CAM unreachable.');
+                    }
+                } catch (err) {
+                    setCamState(false, '❌ ESP32-CAM Not Connected', 'ESP32-CAM check error: ' + err.message);
+                } finally {
+                    btnCheckCam.disabled = false;
+                }
+            });
+        }
+
+        if (btnCaptureCam) {
+            btnCaptureCam.addEventListener('click', async () => {
+                const rawUrl = camUrlInput ? camUrlInput.value.trim() : '';
+                if (!rawUrl) {
+                    setCamState(false, '❌ ESP32-CAM Not Connected', 'Enter ESP32-CAM IP or URL first.');
+                    return;
+                }
+                try { localStorage.setItem('foodtrust_esp32_cam_url', rawUrl); } catch (e) {}
+                btnCaptureCam.disabled = true;
+                setCamState(false, '🟡 Capturing Frame...', 'Requesting real JPEG frame from ESP32-CAM...');
+                try {
+                    const response = await fetch('/camera/capture', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ camera_url: rawUrl, session_id: currentSampleSessionId }),
+                    });
+                    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+                    if (!response.ok || !contentType.startsWith('image/')) {
+                        let msg = 'ESP32-CAM capture failed (HTTP ' + response.status + ').';
+                        if (contentType.includes('application/json')) {
+                            const errBody = await response.json();
+                            if (errBody && errBody.error && errBody.error.message) msg = errBody.error.message;
+                        }
+                        setCamState(false, '❌ ESP32-CAM Not Connected', msg);
+                        setApiStatus(msg, 'error');
+                        return;
+                    }
+                    const blob = await response.blob();
+                    if (!blob || blob.size === 0) {
+                        setCamState(false, '❌ ESP32-CAM Not Connected', 'Received empty image from ESP32-CAM.');
+                        return;
+                    }
+                    const ext = contentType.includes('png') ? 'png' : 'jpg';
+                    const file = new File([blob], 'esp32_cam_' + currentSampleSessionId + '.' + ext, { type: contentType });
+                    stopCamera();
+                    videoWrapper.style.display = 'none';
+                    activeCamControls.style.display = 'none';
+                    if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+                    currentObjectUrl = URL.createObjectURL(file);
+                    previewWrapper.innerHTML = '<img id="preview" src="" alt="ESP32-CAM Captured Image">';
+                    document.getElementById('preview').src = currentObjectUrl;
+                    previewWrapper.style.display = 'block';
+
+                    setLastSelectedImage(file);
+                    setCamState(true, '🟢 ESP32-CAM Connected', 'Captured ' + Math.round(file.size / 1024) + ' KB frame for session ' + currentSampleSessionId + '.');
+                    setApiStatus('Captured ESP32-CAM image for session ' + currentSampleSessionId + '.', 'info');
+                } catch (err) {
+                    setCamState(false, '❌ ESP32-CAM Not Connected', 'Capture failed: ' + err.message);
+                    setApiStatus('ESP32-CAM capture error: ' + err.message, 'error');
+                } finally {
+                    btnCaptureCam.disabled = false;
+                }
+            });
+        }
+    }
+
+    function initSensor30sCollection() {
+        const btnCollect = document.getElementById('btn-collect-30s');
+        const btnCancel = document.getElementById('btn-cancel-30s');
+        const box = document.getElementById('sensor-30s-box');
+        const statusEl = document.getElementById('sensor-30s-status');
+        const barEl = document.getElementById('sensor-30s-bar');
+        const detailEl = document.getElementById('sensor-30s-detail');
+        if (!btnCollect) return;
+
+        async function readHardwarePacketOnly() {
+            if (sdWebSerialActive && sdLatestSerialPkt && (Date.now() - sdLatestSerialPkt.ts < 5000)) {
+                return {
+                    temperature: sdLatestSerialPkt.temp,
+                    humidity: sdLatestSerialPkt.hum,
+                    gas: sdLatestSerialPkt.gas,
+                    light: sdLatestSerialPkt.light,
+                };
+            }
+            const pkt = await fetchESP32Telemetry(false);
+            if (!pkt || !pkt.is_hardware_connected) {
+                throw new Error('ESP32 sensor controller is disconnected.');
+            }
+            if (pkt.temp === null || pkt.hum === null || pkt.gas === null || pkt.light === null) {
+                return null;
+            }
+            return {
+                temperature: pkt.temp,
+                humidity: pkt.hum,
+                gas: pkt.gas,
+                light: pkt.light,
+            };
+        }
+
+        if (btnCancel) {
+            btnCancel.addEventListener('click', () => {
+                collect30sCancel = true;
+            });
+        }
+
+        btnCollect.addEventListener('click', async () => {
+            if (collect30sActive || apiBusy) return;
+            collect30sActive = true;
+            collect30sCancel = false;
+            btnCollect.disabled = true;
+            updateModalityStatuses();
+
+            const DURATION_SEC = 30.0;
+            const collected = [];
+            const startMs = Date.now();
+            if (box) box.style.display = 'block';
+            if (barEl) barEl.style.width = '0%';
+            if (statusEl) statusEl.textContent = 'Collecting 30s hardware readings...';
+
+            try {
+                while (true) {
+                    if (collect30sCancel) {
+                        throw new Error('30-second collection cancelled before completion.');
+                    }
+                    const pkt = await readHardwarePacketOnly();
+                    if (pkt !== null) {
+                        const nums = [pkt.temperature, pkt.humidity, pkt.gas, pkt.light].map(Number);
+                        if (nums.some(v => !Number.isFinite(v))) {
+                            throw new Error('Received non-finite sensor reading during 30s collection.');
+                        }
+                        collected.push({
+                            temperature: nums[0],
+                            humidity: nums[1],
+                            gas: nums[2],
+                            light: nums[3],
+                        });
+                    }
+                    const elapsedSec = (Date.now() - startMs) / 1000.0;
+                    const pctDone = Math.min(100, (elapsedSec / DURATION_SEC) * 100);
+                    if (barEl) barEl.style.width = pctDone.toFixed(1) + '%';
+                    if (detailEl) {
+                        detailEl.textContent = Math.min(30, elapsedSec).toFixed(1) + 's / 30.0s | ' + collected.length + ' valid packets';
+                    }
+                    if (elapsedSec >= DURATION_SEC) break;
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                }
+
+                if (!collected.length) {
+                    throw new Error('No complete sensor readings were received during the 30-second window.');
+                }
+
+                if (statusEl) statusEl.textContent = 'Validating and computing arithmetic averages...';
+                const finalElapsed = (Date.now() - startMs) / 1000.0;
+                const { response, body } = await apiFetchJson('/sensor/collect/average', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        session_id: currentSampleSessionId,
+                        elapsed_seconds: finalElapsed,
+                        readings: collected,
+                    }),
+                });
+                if (!response.ok || !body || !body.ok || !body.data) {
+                    throw new Error((body && body.error && body.error.message) || 'Failed to average 30s sensor readings.');
+                }
+
+                const avg = body.data;
+                document.getElementById('sensor-temp').value = avg.temperature;
+                document.getElementById('sensor-hum').value = avg.humidity;
+                document.getElementById('sensor-gas').value = avg.gas;
+                document.getElementById('sensor-light').value = avg.light;
+
+                if (statusEl) statusEl.textContent = '30s collection complete (' + avg.sample_count + ' readings averaged).';
+                if (barEl) barEl.style.width = '100%';
+                esp32SourceInfo.innerText = '30s averaged telemetry ready for session ' + currentSampleSessionId + ' (' + avg.sample_count + ' samples).';
+                setApiStatus('30-second sensor averages populated for session ' + currentSampleSessionId + '.', 'success');
+            } catch (err) {
+                if (statusEl) statusEl.textContent = '30s collection stopped: ' + err.message;
+                setApiStatus('30s sensor collection failed: ' + err.message, 'error');
+            } finally {
+                collect30sActive = false;
+                collect30sCancel = false;
+                btnCollect.disabled = false;
+                updateModalityStatuses();
+            }
+        });
     }
 
     function initApiPanel() {
-        document.querySelectorAll('[data-api-tab]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const tab = btn.getAttribute('data-api-tab');
-                document.querySelectorAll('[data-api-tab]').forEach(b => b.classList.toggle('active', b === btn));
-                document.querySelectorAll('[data-api-pane]').forEach(pane => pane.classList.toggle('active', pane.getAttribute('data-api-pane') === tab));
-            });
+        updateSessionDisplay();
+        updateModalityStatuses();
+        sensorFieldIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', updateModalityStatuses);
+                el.addEventListener('change', updateModalityStatuses);
+            }
         });
-        const byId = (id) => document.getElementById(id);
-        const imageBtn = byId('btn-api-image'); if (imageBtn) imageBtn.addEventListener('click', runImageAnalysis);
-        const sensorBtn = byId('btn-api-sensor'); if (sensorBtn) sensorBtn.addEventListener('click', runSensorAnalysis);
-        const combinedBtn = byId('btn-api-combined'); if (combinedBtn) combinedBtn.addEventListener('click', runCombinedAnalysis);
-        const knowledgeBtn = byId('btn-api-knowledge'); if (knowledgeBtn) knowledgeBtn.addEventListener('click', runKnowledgeQuery);
-        const queryInput = byId('api-knowledge-query');
-        if (queryInput) queryInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runKnowledgeQuery(); } });
+        const runBtn = document.getElementById('btn-api-intelligent');
+        if (runBtn) runBtn.addEventListener('click', runIntelligentAnalysis);
+        const newSessionBtn = document.getElementById('btn-new-session');
+        if (newSessionBtn) newSessionBtn.addEventListener('click', () => {
+            currentSampleSessionId = generateSampleSessionId();
+            updateSessionDisplay();
+            resetIntelligentSummary();
+            clearApiResult();
+            setApiStatus('Started new sample session: ' + currentSampleSessionId, 'info');
+            setRagStatus(backendKnowledgeAvailable === false ? 'Error' : 'Ready', backendKnowledgeAvailable === false ? 'pill-danger' : 'pill-ok');
+        });
+        initEsp32CamControls();
+        initSensor30sCollection();
     }
 
     async function refreshModelStatus() {
-        const pill = document.getElementById('api-models-pill');
-        if (!pill) return;
         try {
             const { response, body } = await apiFetchJson('/api/v1/models/status', { method: 'GET' });
-            if (!response.ok || !body || !body.ok) { pill.className = 'pill pill-warn'; pill.textContent = 'Status unavailable'; return; }
-            const imageOk = body.data && body.data.image && body.data.image.available;
-            const sensorOk = body.data && body.data.sensor && body.data.sensor.available;
-            pill.className = (imageOk && sensorOk) ? 'pill pill-ok' : 'pill pill-warn';
-            pill.textContent = 'Image: ' + (imageOk ? 'ready' : 'unavailable') + ' | Sensor: ' + (sensorOk ? 'ready' : 'unavailable');
-        } catch (e) { pill.className = 'pill pill-warn'; pill.textContent = 'Status unavailable'; }
+            if (!response.ok || !body || !body.ok) {
+                backendImageModelAvailable = false;
+                backendSensorModelAvailable = false;
+                backendKnowledgeAvailable = false;
+                setRagStatus('Error', 'pill-danger');
+                updateModalityStatuses();
+                return;
+            }
+            backendImageModelAvailable = Boolean(body.data && body.data.image && body.data.image.available);
+            backendSensorModelAvailable = Boolean(body.data && body.data.sensor && body.data.sensor.available);
+            backendKnowledgeAvailable = Boolean(body.data && body.data.knowledge && body.data.knowledge.available);
+            setRagStatus(backendKnowledgeAvailable ? 'Ready' : 'Error', backendKnowledgeAvailable ? 'pill-ok' : 'pill-danger');
+            updateModalityStatuses();
+        } catch (e) {
+            backendImageModelAvailable = false;
+            backendSensorModelAvailable = false;
+            backendKnowledgeAvailable = false;
+            setRagStatus('Error', 'pill-danger');
+            updateModalityStatuses();
+        }
     }
 
     // Hook existing selection flow (keeps legacy /predict behavior).

@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import uuid
 
-from flask import Blueprint, Flask, g, jsonify, request
+from flask import Blueprint, Flask, Response, g, jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from .errors import (
@@ -29,7 +29,13 @@ from .errors import (
     UnsupportedMediaTypeError,
     ValidationError,
 )
+from .hardware_bridge import (
+    check_esp32_cam_status,
+    fetch_esp32_cam_image,
+    validate_30s_collection_payload,
+)
 from .image_service import MAX_IMAGE_BYTES
+from .orchestrator import IntelligentAnalysisOrchestrator, validate_session_id
 from .router import clarification_payload, route_request
 
 LOGGER = logging.getLogger(__name__)
@@ -40,7 +46,16 @@ _COMBINED_LIMITATIONS = [
     "Agreement between models is not proof of correctness.",
 ]
 
-_META_KEYS = {"query", "message", "question", "text", "sensor", "telemetry"}
+_META_KEYS = {
+    "query",
+    "message",
+    "question",
+    "text",
+    "sensor",
+    "telemetry",
+    "session_id",
+    "sample_id",
+}
 
 
 def _request_id() -> str:
@@ -161,7 +176,7 @@ def _parse_model_request() -> tuple[bytes | None, dict, str]:
         sensor_payload = {
             key: value
             for key, value in request.form.items()
-            if key not in ("query", "message", "question", "text")
+            if key not in _META_KEYS
         }
         return image_bytes, sensor_payload, query
 
@@ -180,6 +195,19 @@ def _parse_model_request() -> tuple[bytes | None, dict, str]:
         f"Unsupported Content-Type: {content_type or 'missing'}",
         public_message="Use multipart/form-data, application/json, or a raw image content type.",
     )
+
+
+def _extract_session_id() -> str:
+    """Extract sample/session ID from JSON body, form data, or query args."""
+    if request.is_json:
+        payload = request.get_json(silent=True)
+        if isinstance(payload, dict):
+            return _first_text(payload, ("session_id", "sample_id"))
+        return ""
+    form_val = _first_text(request.form, ("session_id", "sample_id"))
+    if form_val:
+        return form_val
+    return _first_text(request.args, ("session_id", "sample_id"))
 
 
 def _parse_knowledge_request() -> str:
@@ -223,9 +251,16 @@ def register_api(
     sensor_service,
     knowledge_service,
     registry=None,
+    orchestrator=None,
+    camera_opener=None,
 ) -> Blueprint:
     """Register the Phase 2 API with one model/service instance per Flask process."""
     bp = Blueprint("foodtrust_api_v1", __name__)
+    intelligent_orchestrator = orchestrator or IntelligentAnalysisOrchestrator(
+        image_service=image_service,
+        sensor_service=sensor_service,
+        knowledge_service=knowledge_service,
+    )
 
     @bp.errorhandler(ServiceError)
     def _handle_service_error(exc: ServiceError):
@@ -385,6 +420,68 @@ def register_api(
             "limitations": _COMBINED_LIMITATIONS,
         }
         return _success("combined", data, warnings=decision.warnings)
+
+    @bp.post("/api/v1/analyze/intelligent")
+    def analyze_intelligent():
+        _begin("intelligent")
+        image_bytes, sensor_payload, query = _parse_model_request()
+        session_id = _extract_session_id()
+        result = intelligent_orchestrator.analyze(
+            session_id=session_id,
+            image_bytes=image_bytes,
+            sensor_payload=sensor_payload,
+            query=query,
+        )
+        warnings = list(result.pop("warnings", []))
+        return _success("intelligent", result, warnings=warnings)
+
+    @bp.route("/camera/status", methods=["GET", "POST"])
+    def camera_status():
+        _begin("camera")
+        if request.is_json:
+            payload = request.get_json(silent=True) or {}
+            camera_url = payload.get("camera_url", "")
+        else:
+            camera_url = request.args.get("camera_url") or request.form.get("camera_url") or ""
+        status_data = check_esp32_cam_status(camera_url, opener=camera_opener)
+        return _success("camera", status_data)
+
+    @bp.post("/camera/capture")
+    def camera_capture():
+        _begin("camera")
+        if request.is_json:
+            payload = request.get_json(silent=True)
+            if not isinstance(payload, dict):
+                raise ValidationError(
+                    "JSON body must be an object.",
+                    public_message="JSON body must be an object.",
+                )
+            camera_url = payload.get("camera_url", "")
+            raw_session_id = payload.get("session_id")
+        else:
+            camera_url = request.form.get("camera_url") or request.args.get("camera_url") or ""
+            raw_session_id = request.form.get("session_id") or request.args.get("session_id")
+
+        session_id = validate_session_id(raw_session_id) if raw_session_id is not None else None
+        image_bytes, image_format = fetch_esp32_cam_image(camera_url, opener=camera_opener)
+        response = Response(image_bytes, status=200, mimetype=f"image/{image_format.lower()}")
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Request-ID"] = getattr(g, "request_id", _request_id())
+        if session_id:
+            response.headers["X-Sample-Session-ID"] = session_id
+        return response
+
+    @bp.post("/sensor/collect/average")
+    def sensor_collect_average():
+        _begin("sensor_collection")
+        if not request.is_json:
+            raise UnsupportedMediaTypeError(
+                "Expected application/json for /sensor/collect/average.",
+                public_message="Send sensor readings as application/json.",
+            )
+        payload = request.get_json(silent=True)
+        result = validate_30s_collection_payload(payload)
+        return _success("sensor_collection", result)
 
     app.register_blueprint(bp)
     return bp

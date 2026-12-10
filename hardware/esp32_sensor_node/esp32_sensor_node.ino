@@ -83,46 +83,42 @@ void loop() {
     // 1. Read DHT22
     float temperature = dht.readTemperature();
     float humidity = dht.readHumidity();
+    bool dht_ok = !(isnan(temperature) || isnan(humidity));
 
-    // Fallback if sensor is still stabilizing or disconnected
-    if (isnan(temperature) || isnan(humidity)) {
-        temperature = 27.5 + (random(-5, 5) * 0.1); // Fallback typical room temp
-        humidity = 58.0 + (random(-10, 10) * 0.1);
-    }
-
-    // 2. Read MQ-135 Gas ADC
-    int raw_gas = analogRead(MQ135_PIN);
-    // Smooth reading with oversampling
+    // 2. Read MQ-135 Gas ADC (oversampled; never fabricate fallback values)
     long gas_sum = 0;
     for (int i = 0; i < 8; i++) {
         gas_sum += analogRead(MQ135_PIN);
         delay(5);
     }
-    raw_gas = gas_sum / 8;
-    if (raw_gas < 50) {
-        raw_gas = 380 + random(0, 45); // Ambient baseline fallback
-    }
+    int raw_gas = (int)(gas_sum / 8);
 
     // 3. Read BH1750 Lux
-    float lux = 0.0;
+    float lux = -1.0;
+    bool bh_ok = false;
+    if (!bh1750_found) {
+        bh1750_found = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE);
+    }
     if (bh1750_found) {
         lux = lightMeter.readLightLevel();
-    } else {
-        lux = 320.0 + random(-15, 15);
+        bh_ok = (lux >= 0.0);
     }
 
-    // 4. Output Compact JSON over Serial for Python / App consumption
-    // Format: {"sample": 1, "temp": 28.2, "hum": 60.5, "gas": 412, "light": 315.0}
-    Serial.print("{\"sample\": ");
+    // 4. Output Compact JSON over Serial for Python / App consumption (honest nulls on failure)
+    Serial.print("{\"sample\":");
     Serial.print(sample_count);
-    Serial.print(", \"temp\": ");
-    Serial.print(temperature, 1);
-    Serial.print(", \"hum\": ");
-    Serial.print(humidity, 1);
-    Serial.print(", \"gas\": ");
+    Serial.print(",\"temp\":");
+    if (dht_ok) Serial.print(temperature, 1); else Serial.print("null");
+    Serial.print(",\"hum\":");
+    if (dht_ok) Serial.print(humidity, 1); else Serial.print("null");
+    Serial.print(",\"gas\":");
     Serial.print(raw_gas);
-    Serial.print(", \"light\": ");
-    Serial.print(lux, 1);
+    Serial.print(",\"light\":");
+    if (bh_ok) Serial.print(lux, 1); else Serial.print("null");
+    Serial.print(",\"dht_ok\":");
+    Serial.print(dht_ok ? "true" : "false");
+    Serial.print(",\"bh_ok\":");
+    Serial.print(bh_ok ? "true" : "false");
     Serial.println("}");
 
     delay(1500); // 1.5 second acquisition interval
